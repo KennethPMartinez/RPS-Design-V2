@@ -190,12 +190,15 @@ class GestorEstudio(QtCore.QObject):
             ad = self.adaptador()
             err = list(escenario.motor.validar())
             err += escenario.carga.validar()
-            from engine.estudio_fisico import METODO_DINAMICO
+            from engine.estudio_fisico import METODO_DINAMICO, METODO_REDUCIDO
             from engine import contacto_fisico as cf
-            if escenario.solucionador.metodo == METODO_DINAMICO and (
-                    escenario.contacto.modelo != cf.MODELO_PENALIZACION or escenario.contacto.rigidez_n_mm <= 0):
-                err.append("la simulación dinámica requiere «Penalización elástica unilateral» y una rigidez normal "
-                           "> 0 (editor de regímenes → Contacto)")
+            met = escenario.solucionador.metodo
+            if met in (METODO_DINAMICO, METODO_REDUCIDO) and escenario.contacto.modelo != cf.MODELO_PENALIZACION:
+                err.append("la simulación temporal requiere «Penalización elástica unilateral» (editor de regímenes → "
+                           "Contacto)")
+            if met == METODO_REDUCIDO and escenario.contacto.rigidez_n_mm <= 0:
+                err.append("la dinámica reducida requiere una rigidez normal > 0 (editor de regímenes → Contacto); "
+                           "el multicuerpo la estima si es 0")
             if err:
                 self._set(ERROR, "; ".join(err))
                 return False

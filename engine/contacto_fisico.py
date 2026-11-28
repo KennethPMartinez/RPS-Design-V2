@@ -99,7 +99,7 @@ class PerfilDentado:
         return mu.rotar(x, y, j * self.paso)
 
     # -- consulta -------------------------------------------------------------------------------
-    def consultar(self, px, py) -> dict:
+    def consultar(self, px, py, pasadas: int | None = None) -> dict:
         """px, py: centros de rodillo en el marco del patrón (arrays 1-D). Devuelve arrays por rodillo."""
         px, py = np.atleast_1d(np.asarray(px, float)), np.atleast_1d(np.asarray(py, float))
         n = px.size
@@ -126,7 +126,7 @@ class PerfilDentado:
         t0 = self.th[mejor_k]
         lo = np.maximum(t0 - h, -self.th_lim)
         hi = np.minimum(t0 + h, self.th_lim)
-        for _ in range(self.PASADAS):
+        for _ in range(self.PASADAS if pasadas is None else pasadas):
             ts = lo[:, None] + (hi - lo)[:, None] * np.linspace(0.0, 1.0, self.N_ZOOM)[None, :]
             zx, zy = self._offset(ts)
             d2 = (zx - lx[:, None]) ** 2 + (zy - ly[:, None]) ** 2

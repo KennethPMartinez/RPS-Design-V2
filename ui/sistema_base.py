@@ -24,6 +24,7 @@ from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
 import json
+import math
 import time
 
 import numpy as np
@@ -371,12 +372,20 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
                 Q = np.asarray(r.q, float)
                 q = np.array([np.interp(self._t, r.t, Q[:, j]) for j in range(Q.shape[1])])
             cs = [c for c in r.contactos[i] if c["Fn"] == c["Fn"] and c["Fn"] > 0]
-            modo = "dinámica" if r.meta.get("modo") == "dinamico" else "cuasiestático"
+            modo = {"multicuerpo": "multicuerpo", "dinamico": "dinámica reducida"}.get(r.meta.get("modo"),
+                                                                                    "cuasiestático")
             reg = r.regimen_motor[i] if r.regimen_motor and r.regimen_motor[i] else ""
             txt = (f"Contacto ({modo}) t = {fmt(r.t[i], 's')}: par motor = {fmt(r.par_motor[i], 'N·m')}"
                    + (f" · Fn máx = {fmt(max(c['Fn'] for c in cs), 'N')}" if cs else f" · {r.estado[i]}")
                    + (f" · motor {reg.lower()}" if reg else ""))
-            return dict(q=q, cs=cs, texto=txt, w_in=float(np.interp(self._t, r.t, r.omega_in)))
+            esc_f, umbral = self._escala_fuerzas(r)
+            if esc_f:
+                txt += f" · flechas 1 mm = {fmt(1.0 / esc_f, 'N')}"
+            w_out = (float(np.interp(self._t, r.t, r.v_salida))           # velocidad INTEGRADA de la salida
+                     if r.meta.get("modo") in ("multicuerpo", "dinamico") and len(r.v_salida) == len(r.t) else None)
+            return dict(q=q, cs=cs, texto=txt, w_in=float(np.interp(self._t, r.t, r.omega_in)), w_out=w_out,
+                        multicuerpo=r.meta.get("modo") == "multicuerpo", cuerpos=r.meta.get("cuerpos", []),
+                        escala=esc_f, umbral=umbral)
         if self._es_auto():
             g = self.gestor_estudio
             return dict(q=None, cs=[], w_in=None,
@@ -389,6 +398,45 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
             return dict(q=None, cs=[], w_in=w, texto=f"Contacto: {e}")
         d["w_in"] = w
         return d
+
+    def _escala_fuerzas(self, r):
+        """(mm por N, umbral N) FIJOS para todo el estudio: la mayor fuerza del estudio mide el 18 % de la vista;
+        no se dibujan las menores que 1e-3·máx (o 1 mN)."""
+        clave = (id(r), len(r.t))
+        if getattr(self, "_esc_f_clave", None) != clave:
+            fmax = 0.0
+            for fila in r.contactos:
+                for c in fila:
+                    F = math.hypot(c.get("fx", c["Fn"] * c["nx"]), c.get("fy", c["Fn"] * c["ny"]))
+                    if F == F and F > fmax:
+                        fmax = F
+            ext = float(getattr(self.sim, "_ext", 20.0) or 20.0)
+            self._esc_f_clave = clave
+            self._esc_f = (0.18 * ext / fmax if fmax > 0 else None, max(1e-3, 1e-3 * fmax))
+        return self._esc_f
+
+    def _aplicar_multicuerpo(self, est, Q, cuerpos, factor: float):
+        """Estado REAL de cada cuerpo del multicuerpo: cinemática del θ real + desviación (dx, dy, dφ) de cada
+        cuerpo, amplificada solo para visualizar."""
+        import copy as _c
+        e = _c.copy(est)
+        d = {n: Q[i] * factor for i, n in enumerate(cuerpos)}
+        if "Piñón" in d:
+            dx, dy, dp = d["Piñón"]
+            e.centro_pinon = (e.centro_pinon[0] + dx, e.centro_pinon[1] + dy)
+            e.angulo_pinon_rad = e.angulo_pinon_rad + dp
+        for nombre in cuerpos:
+            if nombre in ("Piñón", "Brazo", "Carro"):
+                continue
+            dx, dy, dp = d[nombre]
+            if self.LINEAL:
+                if not e.patron_fijo:
+                    tx, ty = e.traslacion_patron
+                    e.traslacion_patron = (tx + dx, ty + dy)
+            elif not e.patron_fijo:
+                e.angulo_patron_rad = e.angulo_patron_rad + dp
+                e.centro_patron = (dx, dy)
+        return e
 
     def _aplicar_desviacion(self, est, q, factor: float):
         """Dibuja la posición REAL de la salida: cinemática + deflexión (amplificada solo para visualizar)."""
@@ -432,7 +480,12 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
             est, cont = self._estado_para(ang)
             fis = self._estado_fisico(ang)
             if fis is not None and fis.get("q") is not None and np.all(np.isfinite(fis["q"])):
-                est = self._aplicar_desviacion(est, fis["q"], float(getattr(self.sim, "hud", {}).get("amplificacion", 1)))
+                amp = float(getattr(self.sim, "hud", {}).get("amplificacion", 1))
+                if fis.get("multicuerpo") and fis.get("cuerpos"):
+                    Q = np.asarray(fis["q"], float).reshape(-1, 3)
+                    est = self._aplicar_multicuerpo(est, Q, fis["cuerpos"], amp)
+                else:
+                    est = self._aplicar_desviacion(est, fis["q"], amp)
             self.sim.actualizar(est, cont)
             self._hud_y_fuerzas(ang, fis)
         except Exception:
@@ -589,14 +642,19 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
         else:
             w_in = self._omega_manual()                              # derivada del control respecto al reloj real
         sim.manual_estimada = not self._es_auto()
-        sim.set_datos_hud(w_in, None if w_in is None else rel * w_in, self.LINEAL, rel)
+        w_out = None if w_in is None else rel * w_in                 # cinemática (sin estudio que gobierne)
+        real = False
+        if fis is not None and fis.get("w_out") is not None and np.isfinite(fis["w_out"]):
+            w_out, real = fis["w_out"], True                          # salida SIMULADA (°/s o mm/s)
+        sim.set_datos_hud(w_in, w_out, self.LINEAL, rel, real)
         if fis is None:
             sim.set_fuerzas()
             return
         cs = fis.get("cs") or []
         if cs:
-            sim.set_fuerzas([c["px"] for c in cs], [c["py"] for c in cs], [c["Fn"] * c["nx"] for c in cs],
-                            [c["Fn"] * c["ny"] for c in cs], fis.get("texto", ""))
+            sim.set_fuerzas([c["px"] for c in cs], [c["py"] for c in cs],
+                            [c.get("fx", c["Fn"] * c["nx"]) for c in cs], [c.get("fy", c["Fn"] * c["ny"]) for c in cs],
+                            fis.get("texto", ""), fis.get("escala"), fis.get("umbral", 0.0))
         else:
             sim.set_fuerzas(texto=fis.get("texto", ""))
 

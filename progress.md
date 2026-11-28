@@ -110,6 +110,7 @@ Q2 diálogos: versión `actualizar_modo`/`HABILITACION_POR_MODO` apuntando a los
 | 2026-11-26 | Lote 9 (261120261): régimen dinámico/contacto cuasiestático, editor de regímenes, HUD (§18). |
 | 2026-11-26 | Lote 10 (261120262): la dinámica de contacto gobierna la animación, OpenGL, tema, ω manual, optimización, guía PDF (§19). |
 | 2026-11-26 | Lote 11 (261120263): presets con física (modo seguro del banco / realista), PK244-01B, AC con variador, HUD (§20). |
+| 2026-11-26 | Lote 12 (261120264): simulación multicuerpo con contacto real, rodadura de rodillos, apoyos elásticos, stepper electromagnético, vectores de fuerza a escala fija (§21). |
 
 ---
 
@@ -437,3 +438,31 @@ Base: cambios del usuario en el repo (`c187535`, `267b8df`): se retiraron del `.
 - Valores de aplicación (fuentes indicadas en el informe del editor y en la guía §5.3): ejemplo de mesa indexadora de Oriental Motor (J_L = 265,44×10⁻⁴ kg·m², T_L = 0), actuadores de válvula de 20–50 N·m en 4–90 s, alimentadores de 100–180 Hz con ≈ 0,6 mm de amplitud, arranque suave de transportadores con variador; el resto son estimaciones de dimensionado declaradas como tales.
 - Pendiente/criterio: la línea de tiempo «predeterminada» de cada ventana sigue siendo la histórica (80 °/s) hasta que se aplica un preset en el editor.
 - **Tests**: 141 (+7: ficha PK244, estiramiento temporal, modos seguro/realista, relación ×i/÷i, preset en el editor, valores por defecto del motor, HUD). Guía técnica actualizada (18 págs.).
+
+
+---
+
+## 21. Lote 12 · Simulación multicuerpo con contacto real (26-nov-2026, entrega 261120264)
+
+Pedido: «busco contacto real, multicuerpo, simulación no animación cuando activo simulación por contactos», más
+dibujar la deflexión del giro de cada planeta y, con la casilla nueva `checkBox_vectoresfuerza` de los cuatro
+Mostrar/Ocultar (commit `a7b379a`), ocultar las flechas despreciables y dibujarlas a escala fija. Decisiones del
+usuario: cuerpos con x, y, φ sobre apoyos elásticos; rodillos con rodadura; servo con curva par–velocidad.
+
+| Pieza | Detalle |
+|---|---|
+| `engine/multicuerpo.py` (nuevo) | Modelo plano sin restricciones cinemáticas. Cuerpos: Epi/Hipo Fijo (piñón + engranaje), Orbitar (engranaje fijo + brazo + piñón apoyado en el brazo), Trocoidal (piñón + cremallera en guía, o cremallera fija + carro + piñón), Planetario (sol, brazo, anular —el bloqueado fijo— y N planetas apoyados en el brazo). Cada rodillo tiene giro propio ψ con su inercia (acero) y fricción de pasador. Contacto detectado EXACTO (`PerfilDentado`) en la configuración real en cada paso; penalización k·δ + c·δ̇; Coulomb regularizada con el deslizamiento real (incluye ψ̇). Apoyos: rodamientos isótropos k_b (2·10⁴ N/mm) con ζ = 0,05; guías con rigidez en y y en giro. Masas/inercias no indicadas: geometría (placa 7075 del espesor = largo del rodillo; corona del anular; brazo = medio disco) |
+| Motor | Stepper: resorte electromagnético −T_d(ω)·sin(50·Δθ) − c·Δω hacia la posición comandada (pierde pasos y re-engancha solo; se cuentan los pasos perdidos). AC/Custom: PID de posición 40 Hz saturado por la curva. Sin datos de motor: servo ideal (hipótesis declarada) |
+| Integrador | Newmark implícito (γ 0,6; β 0,3025) + Newton con búsqueda lineal hacia atrás; contacto linealizado dentro del paso en la configuración predicha, re-detección si la corrección > 0,5 µm; fricción con amortiguamiento SECANTE (Newton no converge con la tangente de tanh saturada: se observó un ciclo de 2 iteraciones); tangente no simétrica ∂F_t/∂F_n. Paso automático = 1/8 del periodo del lazo motor–rotor, en [0,25; 2] ms |
+| Rigidez 0 | El multicuerpo la estima por ISO 6336 (14 N/(mm·µm) acero–acero → acero–7075, × largo del rodillo: 28 920 N/mm con 4 mm) y lo declara; el cuasiestático sigue con el análisis rígido |
+| Estudio | `METODO_DINAMICO` = «Simulación multicuerpo (contacto real)» (predeterminado); el modelo del lote 10 queda como «Dinámica reducida (deflexión sobre la cinemática)» (`METODO_REDUCIDO`). Escenarios guardados con el nombre anterior abren en multicuerpo. Resultado: `q` = desviación (dx, dy, dφ) de cada cuerpo respecto a la cinemática del θ real; contactos con Fn, fricción, deslizamiento, fx, fy; momentos por componente (incluye reacciones de los apoyos sobre brazo/carro) |
+| Editor | Contacto: casilla de fricción habilitada, μ rodillo–diente (0,05), μ_p pasador (0,003), diámetro del pasador, largo del rodillo. Solucionador: rigidez y ζ de los apoyos. Tooltip con la rigidez estimada |
+| Vista | `_aplicar_multicuerpo`: cada cuerpo en su estado real amplificado (centro y giro del engranaje/sol/anular, centro y giro propio de cada planeta, traslación de la cremallera). Las vistas aceptan `centro_patron`, `centro_sol`, `centro_anular` |
+| Vectores de fuerza | Escala FIJA por estudio (la mayor fuerza del estudio = 18 % de la vista, el HUD indica «flechas 1 mm = X N»), umbral max(1 mN, 0,1 % de la máxima), casilla «Vectores de fuerza» (`vectores_fuerza`) en los cuatro diálogos, habilitada solo con simulación por contacto. `.py` de los cuatro Mostrar/Ocultar regenerados con pyside6-uic |
+
+- **Validación** (`tests/test_multicuerpo.py`): T_m = T·relación en los seis Epi/Hipo/Trocoidal (< 3 %) y en el Planetario; la salida termina donde dice la cinemática salvo deflexión; los planetas se desplazan en su apoyo; con fricción el deslizamiento de los rodillos cargados es ≈ 0 (rodadura) y sin fricción deslizan; T_m = I·rel²·θ̈; el stepper pierde pasos con inercia excesiva; rigidez estimada si es 0.
+- **Coste**: 1–2 ms/paso Epi/Hipo/Trocoidal, 3–4 ms/paso Planetario. Perfil de 20 s con PK244: ≈ 50 s Epi, ≈ 97 s Planetario (24 553 pasos de 0,81 ms). Paso fijo de 2 ms ≈ 4–10× más rápido.
+- **Corrección a mi respuesta anterior**: la dinámica reducida del Planetario SÍ dibujaba el giro propio de cada planeta (`VentanaPlanetario._aplicar_desviacion`); ahora además se dibuja el desplazamiento de su centro.
+- **Pendiente/limitaciones**: la vibración de contacto (kHz) no se resuelve con el paso automático (amortiguamiento numérico); la tabla «Componentes y restricciones» sigue diciendo «Entrada (prescrita)» para el motor; la línea de estado inferior (t, θ motor) no se refresca al mover t por código.
+- **HUD con valores simulados** (pedido posterior al primer zip, incluido en la misma entrega): con la simulación por contacto gobernando (multicuerpo o reducida), «ω salida» es la velocidad INTEGRADA (`ResultadoEstudio.v_salida`, marcada «(simuladas)») y la línea de relación muestra «i real = ω_ent/ω_sal» con esas velocidades más la **nominal** (1/(d salida/dθ) del mapa cinemático, diferencia centrada de 0,001°). Antes ambas eran cinemáticas (ω_sal = rel·ω_ent). Con |ω| < 0,05 °/s la i real no se informa (`widgets/hud.texto_relacion_real`).
+- **Tests**: 149 (+1 del HUD real; antes 148, +7 en `tests/test_multicuerpo.py`; la prueba de Qt de reproducción verifica además la escala fija, la casilla de vectores y el estado real de cada planeta).

@@ -28,7 +28,8 @@ from engine import accionamiento as acc
 from engine import contacto_fisico as cf
 from engine.cargas import CONSTANTE, DEP_OMEGA, DEP_T, DEP_THETA, DEPENDENCIAS, EN_ENTRADA, EN_SALIDA, CargaExterna
 from engine.estudio_fisico import (ESCENARIO_LIBRE, ESCENARIO_NUEVO, ESCENARIO_PRESET, METODO_DINAMICO,
-                                   METODO_ESTATICO, ConfigContacto, ConfigDinamica, ConfigSolucionador, Escenario)
+                                   METODO_DINAMICO_LOTE10, METODO_ESTATICO, METODO_REDUCIDO, METODOS_TEMPORALES,
+                                   ConfigContacto, ConfigDinamica, ConfigSolucionador, Escenario)
 from ui import estudio_qt as eq
 from ui.errores import manejador_seguro
 from utils.formato_numerico import fmt
@@ -208,8 +209,12 @@ class PanelRegimenDinamico(QtCore.QObject):
             u.lblAyudaCarga.setWordWrap(True)
             lc.insertWidget(lc.indexOf(u.tablaPuntosCarga), u.lblAyudaCarga)
         ls = u.layoutPaginaSolucionador
-        if u.comboMetodoSolucion.findText(METODO_DINAMICO) < 0:       # el régimen dinámico gobierna (por defecto)
-            u.comboMetodoSolucion.insertItem(0, METODO_DINAMICO)
+        i_viejo = u.comboMetodoSolucion.findText(METODO_DINAMICO_LOTE10)
+        if i_viejo >= 0:
+            u.comboMetodoSolucion.removeItem(i_viejo)
+        for j, m in enumerate((METODO_DINAMICO, METODO_REDUCIDO)):     # el multicuerpo gobierna (por defecto)
+            if u.comboMetodoSolucion.findText(m) < 0:
+                u.comboMetodoSolucion.insertItem(j, m)
         u.comboMetodoSolucion.setCurrentIndex(u.comboMetodoSolucion.findText(METODO_DINAMICO))
         self._fila(ls, 3, "Paso de integración (0 = automático)", self._spin(0, 100, 4, 0.0, " ms"), "spinPasoIntegracion")
         cu = QtWidgets.QSpinBox(); cu.setRange(50, 20000); cu.setValue(1500)
@@ -228,8 +233,26 @@ class PanelRegimenDinamico(QtCore.QObject):
             t.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         u.tablaTabFuerzasContacto.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         u.tablaTabFuerzasContacto.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
-        u.chkIncluirFriccion.setToolTip("Contacto normal sin fricción en esta formulación; las leyes tangenciales "
-                                        "quedan separadas para una versión futura.")
+        # multicuerpo: fricción, rodadura de rodillos y apoyos elásticos (lote 12)
+        u.chkIncluirFriccion.setEnabled(True)
+        u.chkIncluirFriccion.setChecked(True)
+        u.chkIncluirFriccion.setText("Fricción tangencial y rodadura de los rodillos (multicuerpo)")
+        u.chkIncluirFriccion.setToolTip("Coulomb regularizada en cada contacto rodillo–diente: la fricción hace girar "
+                                        "a cada rodillo sobre su pasador (con su inercia y la fricción del pasador). "
+                                        "Solo la simulación multicuerpo la usa.")
+        lk = u.layoutPaginaContacto
+        i = lk.indexOf(u.chkIncluirFriccion) + 1
+        self._fila(lk, i, "Coeficiente de fricción rodillo–diente μ", self._spin(0, 1, 4, 0.05), "spinMuContacto")
+        self._fila(lk, i + 1, "Fricción del pasador μ_p (agujas ≈ 0,002–0,005; buje ≈ 0,1)",
+                   self._spin(0, 1, 4, 0.003), "spinMuPasador")
+        self._fila(lk, i + 2, "Diámetro del pasador (0 = medio diámetro del rodillo)",
+                   self._spin(0, 100, 3, 0.0, " mm"), "spinDiametroPasador")
+        self._fila(lk, i + 3, "Largo del rodillo = ancho de contacto (masas e inercias geométricas)",
+                   self._spin(0.1, 1000, 3, 4.0, " mm"), "spinLargoRodillo")
+        ls = u.layoutPaginaSolucionador
+        self._fila(ls, 5, "Rigidez de rodamientos y guías (multicuerpo)", self._spin(1, 1e9, 1, 2e4, " N/mm"),
+                   "spinRigidezApoyos")
+        self._fila(ls, 6, "Amortiguamiento relativo de los apoyos ζ", self._spin(0, 2, 3, 0.05), "spinZetaApoyos")
 
     def _crear_graficas(self):
         u = self.u
@@ -264,16 +287,20 @@ class PanelRegimenDinamico(QtCore.QObject):
                   u.spinAmortiguamientoNormal, u.spinToleranciaEquilibrio, u.spinToleranciaMomento,
                   u.spinMaxIteraciones, u.spinAmplitudCarga, u.spinFrecuenciaCarga, u.spinFaseCarga,
                   u.spinGradoCarga, u.spinPeriodoCarga, u.spinMuestrasEstudio, u.spinInerciaEntrada,
-                  u.spinInerciaSalida, u.spinInerciaPlaneta, u.spinPasoIntegracion, u.spinCuadrosDinamica):
+                  u.spinInerciaSalida, u.spinInerciaPlaneta, u.spinPasoIntegracion, u.spinCuadrosDinamica,
+                  u.spinMuContacto, u.spinMuPasador, u.spinDiametroPasador, u.spinLargoRodillo,
+                  u.spinRigidezApoyos, u.spinZetaApoyos):
             s.valueChanged.connect(lambda *_: self._editado())
         u.editExpresionMotor.editingFinished.connect(self._editado)
         for c in (u.comboDependenciaPar, u.comboTipoLeyCarga, u.comboModeloContacto, u.comboMuestreoEstudio,
                   u.comboMetodoSolucion):
             c.currentIndexChanged.connect(lambda *_: (self._visibilidad_carga(), self._editado()))
         u.comboComponenteCarga.activated.connect(self._componente_carga)
-        for c in (u.chkRepartoMulticontacto, u.chkRegistrarContactos, u.chkPararNoConvergencia,
+        for c in (u.chkRepartoMulticontacto, u.chkRegistrarContactos, u.chkPararNoConvergencia, u.chkIncluirFriccion,
                   u.chkInformarResultadosIndeterminados, u.chkGuardarDiagnosticos):
             c.toggled.connect(lambda *_: self._editado())
+        u.chkIncluirFriccion.toggled.connect(lambda *_: self._visibilidad_carga())
+        u.spinLargoRodillo.valueChanged.connect(lambda *_: self._visibilidad_carga())
         for t in (u.tablaCurvaMotor, u.tablaPuntosCarga):
             t.itemChanged.connect(lambda *_: self._editado())
         u.btnAgregarPuntoMotor.clicked.connect(lambda: self._fila_tabla(u.tablaCurvaMotor, 1))
@@ -345,7 +372,10 @@ class PanelRegimenDinamico(QtCore.QObject):
             tolerancia_brecha_mm=u.spinToleranciaBrecha.value(), reparto=u.chkRepartoMulticontacto.isChecked(),
             registrar_todos=u.chkRegistrarContactos.isChecked(),
             amortiguamiento_n_s_mm=u.spinAmortiguamientoNormal.value()
-            if u.spinAmortiguamientoNormal.isEnabled() else 0.0)
+            if u.spinAmortiguamientoNormal.isEnabled() else 0.0,
+            friccion=u.chkIncluirFriccion.isChecked(), mu_contacto=u.spinMuContacto.value(),
+            mu_pasador=u.spinMuPasador.value(), diametro_pasador_mm=u.spinDiametroPasador.value(),
+            largo_rodillo_mm=u.spinLargoRodillo.value())
         sol = ConfigSolucionador(
             metodo=u.comboMetodoSolucion.currentText(), muestreo=u.comboMuestreoEstudio.currentText(),
             muestras=u.spinMuestrasEstudio.value(), tol_equilibrio_n=u.spinToleranciaEquilibrio.value(),
@@ -356,7 +386,8 @@ class PanelRegimenDinamico(QtCore.QObject):
         din = ConfigDinamica(inercia_entrada_kg_mm2=u.spinInerciaEntrada.value(),
                              inercia_salida=u.spinInerciaSalida.value(),
                              inercia_planeta_kg_mm2=u.spinInerciaPlaneta.value(),
-                             paso_ms=u.spinPasoIntegracion.value(), cuadros=u.spinCuadrosDinamica.value())
+                             paso_ms=u.spinPasoIntegracion.value(), cuadros=u.spinCuadrosDinamica.value(),
+                             rigidez_apoyos_n_mm=u.spinRigidezApoyos.value(), zeta_apoyos=u.spinZetaApoyos.value())
         return Escenario(self._seleccion, motor, carga, contacto, sol, din)
 
     def _escribir(self, e: Escenario):
@@ -388,12 +419,17 @@ class PanelRegimenDinamico(QtCore.QObject):
             u.chkRepartoMulticontacto.setChecked(k.reparto)
             u.chkRegistrarContactos.setChecked(k.registrar_todos)
             u.spinAmortiguamientoNormal.setValue(k.amortiguamiento_n_s_mm)
+            u.chkIncluirFriccion.setChecked(k.friccion)
+            for sp, v in ((u.spinMuContacto, k.mu_contacto), (u.spinMuPasador, k.mu_pasador),
+                          (u.spinDiametroPasador, k.diametro_pasador_mm), (u.spinLargoRodillo, k.largo_rodillo_mm)):
+                sp.setValue(v)
             s = e.solucionador
             u.comboMetodoSolucion.setCurrentIndex(max(0, u.comboMetodoSolucion.findText(s.metodo)))
             d = e.dinamica
             for sp, v in ((u.spinInerciaEntrada, d.inercia_entrada_kg_mm2), (u.spinInerciaSalida, d.inercia_salida),
                           (u.spinInerciaPlaneta, d.inercia_planeta_kg_mm2), (u.spinPasoIntegracion, d.paso_ms),
-                          (u.spinCuadrosDinamica, d.cuadros)):
+                          (u.spinCuadrosDinamica, d.cuadros), (u.spinRigidezApoyos, d.rigidez_apoyos_n_mm),
+                          (u.spinZetaApoyos, d.zeta_apoyos)):
                 sp.setValue(v)
             u.comboMuestreoEstudio.setCurrentIndex(max(0, u.comboMuestreoEstudio.findText(s.muestreo)))
             u.spinMuestrasEstudio.setValue(s.muestras)
@@ -592,25 +628,34 @@ class PanelRegimenDinamico(QtCore.QObject):
         for w in (u.spinInerciaPlaneta, getattr(u, "lbl_spinInerciaPlaneta", None)):
             if w is not None:
                 w.setVisible(plan)
-        dinam = u.comboMetodoSolucion.currentText() == METODO_DINAMICO
+        dinam = u.comboMetodoSolucion.currentText() in METODOS_TEMPORALES
+        multi = u.comboMetodoSolucion.currentText() == METODO_DINAMICO
         for nombre, visible in (("spinPasoIntegracion", dinam), ("spinCuadrosDinamica", dinam),
-                                ("spinMuestrasEstudio", not dinam)):
+                                ("spinMuestrasEstudio", not dinam), ("spinRigidezApoyos", multi),
+                                ("spinZetaApoyos", multi)):
             for w in (getattr(u, nombre), getattr(u, "lbl_" + nombre, None)):
                 if w is not None:
                     w.setVisible(visible)
         u.comboMuestreoEstudio.setEnabled(not dinam)
         u.comboMetodoSolucion.setToolTip(
-            "Integración temporal: la dinámica de contacto GOBIERNA el movimiento (salida movida por las fuerzas "
-            "de contacto; con «Evaluación de capacidad» el motor puede perder sincronismo). Requiere rigidez > 0.\n"
+            "Multicuerpo: cada cuerpo (piñón, engranaje, brazo, planetas, rodillos) tiene x, y, φ propios sobre apoyos "
+            "elásticos; SOLO los contactos reales rodillo–diente los vinculan. El motor sigue el perfil mientras su "
+            "par alcance (puede perder pasos).\n"
+            "Dinámica reducida: deflexión pequeña sobre la cinemática ideal (lote 10), más rápida.\n"
             "Equilibrio cuasiestático: fuerzas por posición sobre la trayectoria prescrita.")
+        for w in (u.chkIncluirFriccion, u.spinMuContacto, u.spinMuPasador, u.spinDiametroPasador):
+            w.setEnabled(multi and (w is u.chkIncluirFriccion or u.chkIncluirFriccion.isChecked()))
         penal = u.comboModeloContacto.currentText() == cf.MODELO_PENALIZACION
         u.spinAmortiguamientoNormal.setEnabled(penal)
         u.spinAmortiguamientoNormal.setToolTip(
             "Solo con penalización: F = k·δ + c·δ̇, con δ̇ de las velocidades relativas PRESCRITAS. En reposo (ω = 0) "
             "no actúa. No representa dinámica transitoria (no hay inercias).")
         u.spinRigidezNormal.setEnabled(penal)
-        u.spinRigidezNormal.setToolTip("Rigidez normal equivalente por contacto (dato de entrada; 0 = no definida, "
-                                       "no se asume ningún valor).")
+        from engine.multicuerpo import rigidez_estimada
+        u.spinRigidezNormal.setToolTip(
+            "Rigidez normal equivalente por contacto (rodillo + pasador + diente en serie). 0 = no definida: el "
+            "cuasiestático usa el análisis rígido y el multicuerpo la ESTIMA por ISO 6336 (acero–7075, ancho = largo "
+            f"del rodillo): {rigidez_estimada(u.spinLargoRodillo.value()):,.0f} N/mm con el largo actual.")
 
     @manejador_seguro
     def _componente_carga(self, i: int):

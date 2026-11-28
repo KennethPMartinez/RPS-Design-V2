@@ -52,11 +52,20 @@ class ConfigContacto:
     reparto: bool = True
     registrar_todos: bool = True
     amortiguamiento_n_s_mm: float = 0.0
+    # multicuerpo (lote 12): fricción tangencial y rodadura de los rodillos
+    friccion: bool = True
+    mu_contacto: float = 0.05               # rodillo de acero sobre 7075, lubricado
+    mu_pasador: float = 0.003               # rodillo sobre agujas (μ equivalente de rodamiento)
+    diametro_pasador_mm: float = 0.0        # 0 = medio diámetro de rodillo
+    largo_rodillo_mm: float = 4.0           # ancho de contacto = espesor del engranaje
 
 
 METODO_ESTATICO = "Equilibrio cuasiestático por posición"
-METODO_DINAMICO = "Integración temporal (dinámica de contacto)"
-METODOS = (METODO_DINAMICO, METODO_ESTATICO)
+METODO_DINAMICO = "Simulación multicuerpo (contacto real)"
+METODO_REDUCIDO = "Dinámica reducida (deflexión sobre la cinemática)"
+METODO_DINAMICO_LOTE10 = "Integración temporal (dinámica de contacto)"      # nombre anterior -> multicuerpo
+METODOS = (METODO_DINAMICO, METODO_REDUCIDO, METODO_ESTATICO)
+METODOS_TEMPORALES = (METODO_DINAMICO, METODO_REDUCIDO)
 
 
 @dataclass
@@ -67,6 +76,8 @@ class ConfigDinamica:
     inercia_salida: float = 0.0               # kg·mm² (giro) o kg (cremallera / carro)
     inercia_planeta_kg_mm2: float = 0.0       # giro propio de cada planeta
     paso_ms: float = 0.0                      # 0 = automático
+    rigidez_apoyos_n_mm: float = 2.0e4        # rodamientos y guías (multicuerpo)
+    zeta_apoyos: float = 0.05                 # amortiguamiento relativo de los apoyos
     cuadros: int = 1500                       # instantes guardados para animación y consulta
 
 
@@ -106,6 +117,8 @@ class Escenario:
         sol = sub(ConfigSolucionador, d.get("solucionador"))
         if d.get("solucionador") and "metodo" not in d["solucionador"]:
             sol.metodo = METODO_ESTATICO
+        if sol.metodo == METODO_DINAMICO_LOTE10 or sol.metodo not in METODOS:
+            sol.metodo = METODO_DINAMICO
         return Escenario(d.get("nombre", ESCENARIO_LIBRE), ModeloMotor.from_dict(d.get("motor")),
                          CargaExterna.from_dict(d.get("carga")), sub(ConfigContacto, d.get("contacto")),
                          sol, sub(ConfigDinamica, d.get("dinamica")))
@@ -478,6 +491,9 @@ def estimar_costo(ad, lt, esc: Escenario, n_muestras: int, n_calibracion: int = 
 def ejecutar_estudio(ad, lt, esc: Escenario, sistema: str = "", huella: str = "", politica=None,
                      progreso=None, cancelado=None) -> ResultadoEstudio:
     if esc.solucionador.metodo == METODO_DINAMICO:
+        from engine.multicuerpo import simular
+        return simular(ad, lt, esc, sistema, huella, progreso, cancelado)
+    if esc.solucionador.metodo == METODO_REDUCIDO:
         from engine.dinamica_contacto import simular
         return simular(ad, lt, esc, sistema, huella, progreso, cancelado)
     t_inicio = time.perf_counter()
