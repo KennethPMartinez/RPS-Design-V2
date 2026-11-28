@@ -5,6 +5,8 @@ import sys
 import tempfile
 import time
 import unittest
+
+import numpy as np
 from pathlib import Path
 from unittest import mock
 
@@ -35,6 +37,11 @@ from ui.trocoidal_window import VentanaTrocoidal  # noqa: E402
 from utils import file_handler  # noqa: E402
 
 VENTANAS = (VentanaEpitrocoidal, VentanaHipotrocoidal, VentanaTrocoidal, VentanaPlanetario)
+
+
+def _n_flechas(w):
+    x = w.sim.c_fuerzas.getData()[0]
+    return 0 if x is None else len(x)
 
 
 def esperar(g, s=60.0):
@@ -84,6 +91,9 @@ class Base(unittest.TestCase):
         u.spinMuestrasEstudio.setValue(n)
         u.comboMuestreoEstudio.setCurrentIndex(1)
         u.comboMetodoSolucion.setCurrentText(METODO_ESTATICO if estatico else METODO_DINAMICO)
+        if not estatico:
+            u.spinPasoIntegracion.setValue(4.0)          # paso grueso: la prueba mide el flujo, no la precisión
+            u.spinCuadrosDinamica.setValue(200)
         return ed
 
 
@@ -190,7 +200,7 @@ class DinamicaGobierna(Base):
             self.assertTrue(w.gestor_estudio.calculando() or w.gestor_estudio.valido())
             esperar(w.gestor_estudio, 120)
             self.assertEqual(w.gestor_estudio.estado, eq.FINALIZADO, w.gestor_estudio.detalle)
-            self.assertEqual(w.gestor_estudio.resultado.meta["modo"], "dinamico")
+            self.assertEqual(w.gestor_estudio.resultado.meta["modo"], "multicuerpo")
             self.assertTrue(w._anim.isActive())               # se reproduce al terminar
             w._pausar()
             r = w.gestor_estudio.resultado
@@ -198,8 +208,39 @@ class DinamicaGobierna(Base):
             self.assertAlmostEqual(w._angulo_motor(), r.theta_in[len(r.t) // 2], places=6)   # θ de la dinámica
             fis = w._estado_fisico(w._angulo_motor())
             self.assertIsNotNone(fis["q"])
-            self.assertIn("dinámica", fis["texto"])
+            self.assertIn("multicuerpo", fis["texto"])
+            self.assertTrue(fis["multicuerpo"])
             self.assertIn("Simulación por contacto ACTIVA", w.ui.lblEstadoSolucionador.text())
+            # flechas a escala FIJA para todo el estudio y ocultables desde Mostrar/Ocultar
+            w._t = r.t[len(r.t) // 3]
+            fis2 = w._estado_fisico(w._angulo_motor())
+            self.assertEqual(fis["escala"], fis2["escala"])
+            self.assertIn("flechas 1 mm =", fis2["texto"])
+            w._emitir_estado()
+            self.assertGreater(_n_flechas(w), 0)
+            w.vis.vectores_fuerza = False
+            w.sim.set_visibilidad(w.vis)
+            self.assertEqual(_n_flechas(w), 0)
+            w.vis.vectores_fuerza = True
+            w.sim.set_visibilidad(w.vis)
+            # HUD: velocidades e i REALES de la simulación, con la i nominal de referencia
+            w.sim._menu._set_indicador("relacion", True)
+            w._emitir_estado()
+            txt = w.sim.lbl_fps.text()
+            self.assertIn("(simuladas)", txt)
+            self.assertIn("real", txt)
+            self.assertIn("nominal", txt)
+            self.assertAlmostEqual(fis2["w_out"], float(np.interp(w._t, r.t, r.v_salida)), places=9)
+            w.sim._menu._set_indicador("relacion", False)
+            # estado REAL de cada cuerpo (amplificado) sobre la geometría
+            Q = np.asarray(fis2["q"], float).reshape(-1, 3)
+            est, _ = w._estado_para(w._angulo_motor())
+            e2 = w._aplicar_multicuerpo(est, Q, fis2["cuerpos"], 1000.0)
+            if C is VentanaPlanetario:
+                k = fis2["cuerpos"].index("Planeta 1")
+                np.testing.assert_allclose(np.asarray(e2.centros[0]) - np.asarray(est.centros[0]), Q[k, :2] * 1000.0,
+                                           atol=1e-9)
+                self.assertAlmostEqual(e2.psi[0] - est.psi[0], Q[k, 2] * 1000.0, places=9)
 
     def test_desviacion_amplificada_sobre_la_geometria(self):
         w = self.ventana(VentanaEpitrocoidal)

@@ -1,0 +1,9 @@
+LOTE 12 - Simulación multicuerpo con contacto real (26-nov-2026) · entrega 261120264
+Copiar el contenido del zip sobre la carpeta del proyecto respetando las carpetas (sobrescribir).
+Parte de tu repo actual (commit a7b379a, con tus casillas «Vectores de fuerza»). Puedes borrar LEEME_lote11.txt.
+Después:  python -m pytest tests --ignore=tests/RPS_Ajustes_Claude --ignore=tests/test_motor_plan.py
+          python main.py
+Uso: Ajustes → Simulación por contacto activa; en el editor, Solucionador → «Simulación multicuerpo (contacto
+real)» (predeterminado). Contacto: fricción/rodadura, μ, pasador y largo del rodillo; rigidez 0 = estimada.
+Mostrar/Ocultar → «Vectores de fuerza». Detalle en progress.md §21 y en la guía (§5.5, §5.6, §6 y §10.5).
+Incluye también: HUD con ω de salida e i REALES de la simulación (más la i nominal), progress.md §21.

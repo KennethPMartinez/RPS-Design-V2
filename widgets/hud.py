@@ -66,6 +66,22 @@ def texto_velocidades(w_in_deg_s, w_out, salida_lineal: bool, unidad: str, fmt) 
     return f"{ent}   ·   {'v' if salida_lineal else 'ω'} salida: {sal}"
 
 
+REL_MIN_DEG_S = 0.05          # por debajo (entrada o salida casi quietas) la relación real no se informa
+
+
+def texto_relacion_real(w_in, w_out, salida_lineal: bool, fmt) -> str:
+    """i REAL de la simulación = ω_ent/ω_sal con las velocidades integradas (mm/rad en la cremallera)."""
+    if w_in is None or w_out is None or not (np.isfinite(w_in) and np.isfinite(w_out)):
+        return "—"
+    if abs(w_in) < REL_MIN_DEG_S:
+        return "— (entrada casi quieta)"
+    if salida_lineal:
+        return fmt(w_out / math.radians(w_in), "mm/rad")
+    if abs(w_out) < REL_MIN_DEG_S:
+        return "∞ (salida casi quieta)"
+    return fmt(w_in / w_out)
+
+
 def texto_relacion(rel, salida_lineal: bool, fmt) -> str:
     """rel = d(salida)/d(entrada) [°/° o mm/°]. Para angulares se muestra i = ω_ent/ω_sal = 1/rel."""
     if rel is None or not np.isfinite(rel):
@@ -104,8 +120,9 @@ class HUDMixin:
         if cb is not None:                 # p. ej. la amplificación cambia lo que se dibuja
             cb()
 
-    def set_datos_hud(self, w_in, w_out, salida_lineal: bool, rel) -> None:
-        self._hud_datos = (w_in, w_out, salida_lineal, rel)
+    def set_datos_hud(self, w_in, w_out, salida_lineal: bool, rel, real: bool = False) -> None:
+        """`real`: w_out es la velocidad SIMULADA de la salida (no rel·w_in) y se informa también la i real."""
+        self._hud_datos = (w_in, w_out, salida_lineal, rel, bool(real))
         self._pintar_hud()
 
     def _hud_fps(self, texto: str) -> None:
@@ -118,14 +135,22 @@ class HUDMixin:
         if self.hud.get("fps", True):
             lineas.append(self._hud_fps_txt)
         if self._hud_datos is not None:
-            w_in, w_out, lin, rel = self._hud_datos
+            w_in, w_out, lin, rel, real = self._hud_datos
             if self.hud.get("velocidades", True):
                 t = texto_velocidades(w_in, w_out, lin, self.hud.get("unidad", "rpm"), fmt)
-                if getattr(self, "manual_estimada", False) and w_in is not None:
+                if real:
+                    t += "  (simuladas)"
+                elif getattr(self, "manual_estimada", False) and w_in is not None:
                     t += "  (manual: derivada del control respecto al reloj real)"
                 lineas.append(t)
             if self.hud.get("relacion", False):
-                lineas.append(texto_relacion(rel, lin, fmt))
+                nominal = texto_relacion(rel, lin, fmt)
+                if real:
+                    nombre = "v/ω real" if lin else "i real = ω_ent/ω_sal"
+                    lineas.append(f"{nombre} = {texto_relacion_real(w_in, w_out, lin, fmt)}   ·   nominal: "
+                                  + nominal.split(": ", 1)[-1].split(" = ")[-1])
+                else:
+                    lineas.append(nominal)
         if self._fuerzas_txt:
             amp = self.hud.get("amplificacion", 1)
             lineas.append(self._fuerzas_txt + (f" · deformación ×{amp}" if amp and amp != 1 else ""))
@@ -135,17 +160,28 @@ class HUDMixin:
         self.lbl_fps.raise_()            # un viewport nuevo (OpenGL ⇄ software) queda encima y lo tapaba
 
     # -- fuerzas calculadas sobre la geometría ----------------------------------------------------
-    def set_fuerzas(self, px=None, py=None, fx=None, fy=None, texto: str = "") -> None:
-        """Flechas de la fuerza normal SOBRE el rodillo en cada punto de contacto (mundo, mm/N)."""
-        if px is None or len(px) == 0:
+    def set_fuerzas(self, px=None, py=None, fx=None, fy=None, texto: str = "", escala=None, umbral: float = 0.0) -> None:
+        """Flechas de la fuerza de contacto SOBRE el rodillo en cada punto de contacto (mundo, mm/N).
+        `escala` (mm por N) fija para todo el estudio; sin ella se normaliza a la mayor fuerza del instante.
+        Las fuerzas menores que `umbral` (N) no se dibujan. La casilla «Vectores de fuerza» de Mostrar/Ocultar
+        las oculta (el texto del HUD se mantiene)."""
+        self._fuerzas_ult = (px, py, fx, fy, texto, escala, umbral)
+        vis = getattr(self, "_vis", None)
+        mostrar = getattr(vis, "vectores_fuerza", True) if vis is not None else True
+        if px is not None and len(px):
+            px, py, fx, fy = (np.asarray(v, float) for v in (px, py, fx, fy))
+            mag = np.hypot(fx, fy)
+            ok = np.isfinite(mag) & (mag > umbral)
+            px, py, fx, fy, mag = px[ok], py[ok], fx[ok], fy[ok], mag[ok]
+        if px is None or len(px) == 0 or not mostrar:
             self.c_fuerzas.setData([], [])
             self.s_fuerzas.setData([], [])
             self._fuerzas_txt = texto
             self._pintar_hud()
             return
-        px, py, fx, fy = (np.asarray(v, float) for v in (px, py, fx, fy))
-        fmax = float(np.nanmax(np.hypot(fx, fy))) if len(fx) else 0.0
-        escala = 0.18 * getattr(self, "_ext", 20.0) / fmax if fmax > 0 else 0.0
+        if escala is None:
+            fmax = float(np.nanmax(mag)) if len(mag) else 0.0
+            escala = 0.18 * getattr(self, "_ext", 20.0) / fmax if fmax > 0 else 0.0
         xs = np.empty(2 * len(px)); ys = np.empty(2 * len(px))
         xs[0::2], ys[0::2] = px, py
         xs[1::2], ys[1::2] = px + escala * fx, py + escala * fy
@@ -153,3 +189,8 @@ class HUDMixin:
         self.s_fuerzas.setData(px, py)
         self._fuerzas_txt = texto
         self._pintar_hud()
+
+    def refrescar_fuerzas(self) -> None:
+        ult = getattr(self, "_fuerzas_ult", None)
+        if ult is not None:
+            self.set_fuerzas(*ult)

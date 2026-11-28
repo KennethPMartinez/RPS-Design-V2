@@ -347,9 +347,9 @@ class Dinamica(unittest.TestCase):
     """Integración temporal: la dinámica de contacto gobierna el movimiento de la salida."""
 
     def esc(self, I=(0.0, 0.0, 0.0), T=0.0):
-        from engine.estudio_fisico import METODO_DINAMICO
+        from engine.estudio_fisico import METODO_REDUCIDO
         e = Escenario()
-        e.solucionador.metodo = METODO_DINAMICO
+        e.solucionador.metodo = METODO_REDUCIDO
         e.contacto.rigidez_n_mm = 2e4
         e.contacto.amortiguamiento_n_s_mm = 2.0
         e.carga = CargaExterna(constante=T)

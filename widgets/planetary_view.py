@@ -117,6 +117,7 @@ class PlanetaryView(HUDMixin, pg.PlotWidget):
         self._vis = ajustes
         if self._ultimo is not None:
             self.actualizar(*self._ultimo)
+        self.refrescar_fuerzas()
 
     # ------------------------------------------------------------------
     def actualizar(self, est, contactos) -> None:
@@ -128,6 +129,10 @@ class PlanetaryView(HUDMixin, pg.PlotWidget):
         todos = cs + ca
         self.c_sol.setRotation(math.degrees(est.fi_sol))
         self.c_anu.setRotation(math.degrees(est.fi_anular))
+        osx, osy = getattr(est, "centro_sol", (0.0, 0.0))         # multicuerpo: centros sobre sus apoyos
+        oax, oay = getattr(est, "centro_anular", (0.0, 0.0))
+        self.c_sol.setPos(osx, osy); self.c_paso_sol.setPos(osx, osy)
+        self.c_anu.setPos(oax, oay); self.c_paso_anu.setPos(oax, oay)
         rx, ry = e.centros_rodillos_mundo(est)                 # (N, Zrp)
         rr = e.sol.radio_rodillo
         self.c_pla.setData(*_circulos(rx.ravel(), ry.ravel(), rr))
@@ -167,6 +172,7 @@ class PlanetaryView(HUDMixin, pg.PlotWidget):
             sx, sy = _rot(np.asarray(e.res_sol.diente_centros_x), np.asarray(e.res_sol.diente_centros_y), est.fi_sol)
             ax, ay = _rot(np.asarray(e.res_anular.diente_centros_x), np.asarray(e.res_anular.diente_centros_y),
                           est.fi_anular)
+            sx, sy, ax, ay = sx + osx, sy + osy, ax + oax, ay + oay
             for t, x, y in zip(self._lab_dient, np.concatenate((sx, ax)), np.concatenate((sy, ay))):
                 t.setPos(x, y)
 

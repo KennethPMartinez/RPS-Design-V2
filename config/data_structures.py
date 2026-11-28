@@ -133,6 +133,7 @@ class AjustesVisibilidadSimulacion:
     camino_de_contacto: bool = False
     puntos_de_contacto: bool = True    # ya se dibujaban siempre antes de esta actividad
     etiquetas_de_rodillo: bool = True  # ídem
+    vectores_fuerza: bool = True       # flechas de las fuerzas de contacto (solo con simulación por contactos)
 
 
 @dataclass

@@ -135,7 +135,7 @@ st.append(Paragraph("Diseño y simulación de sistemas de piñón de rodillos: E
                     S["st"]))
 st.append(Spacer(1, 4 * cm))
 st.append(Paragraph("Semillero TAMA · Facultad de Ingeniería Mecánica · Universidad Santo Tomás<br/>"
-                    "Versión de la aplicación: V2 (lote 11, noviembre de 2026)", S["st"]))
+                    "Versión de la aplicación: V2 (lote 12, noviembre de 2026)", S["st"]))
 st.append(PageBreak())
 st.append(Paragraph("Contenido", ParagraphStyle("c0", parent=S["h1"])))
 toc = TableOfContents()
@@ -206,8 +206,13 @@ L("En Automático las velocidades salen de la línea de tiempo o, si la simulaci
   "movimiento integrado; nunca del tiempo entre fotogramas.",
   "En Manual la velocidad es la derivada del control respecto al reloj real (ventana de 0,25 s) y vuelve a 0 "
   "cuando se suelta el control; el HUD lo indica.",
-  "La relación i = ω<sub>ent</sub>/ω<sub>sal</sub> se obtiene del mapa cinemático, de modo que está definida "
-  "incluso en reposo; conserva el signo (sentido de giro).")
+  "Sin estudio que gobierne, la relación i = ω<sub>ent</sub>/ω<sub>sal</sub> es la <b>nominal</b>: "
+  "1/(d salida/d θ) del mapa cinemático (diferencia centrada de 0,001°), definida incluso en reposo y con "
+  "signo (sentido de giro); en la cremallera se muestra v/ω en mm/rad.",
+  "Con la simulación por contacto gobernando, ω<sub>sal</sub> es la velocidad <b>simulada</b> de la salida "
+  "(el HUD lo marca) y se muestra la <b>i real</b> = ω<sub>ent</sub>/ω<sub>sal</sub> con las velocidades "
+  "integradas, junto a la nominal: la diferencia es la vibración, la holgura o el retraso elástico. Con la "
+  "entrada o la salida casi quietas (< 0,05 °/s) la i real no se informa («—» o «∞»).")
 H2("3.4 Menús")
 TAB([["Menú", "Contenido"],
      ["Archivo", "Abrir / Guardar proyecto (JSON), Exportar (XLSX, CSV, TXT, DXF, PDF), Ajustes, Resumen de "
@@ -311,21 +316,33 @@ TAB([["Formulación", "Qué hace", "Cuándo usarla"],
       "Casos isostáticos; con varios contactos el reparto resulta Indeterminado"],
      ["Solo análisis geométrico", "Separaciones, normales y contactos sin fuerzas", "Inspección geométrica"]],
     [4.6, 6.6, 5.6])
-L("<b>Rigidez normal equivalente</b> (N/mm por contacto): dato de entrada; con 0 no se asume valor.",
+L("<b>Rigidez normal equivalente</b> (N/mm por contacto: rodillo, pasador y diente en serie). Con 0, el "
+  "cuasiestático usa el análisis rígido y el multicuerpo la <b>estima</b> por ISO 6336 (14 N/(mm·µm) acero–acero "
+  "escalado a acero–7075 y al largo del rodillo: ≈ 29 000 N/mm con 4 mm). Puede obtenerse mejor con un modelo de "
+  "Ansys (fuerza/desplazamiento del rodillo contra el diente) o midiéndola en el banco (K torsional / r²).",
+  "<b>Fricción tangencial y rodadura</b> (multicuerpo): Coulomb regularizada con μ rodillo–diente (0,05 por "
+  "defecto, acero sobre 7075 lubricado); cada rodillo gira sobre su pasador con su inercia y la fricción del "
+  "pasador μ<sub>p</sub> (agujas ≈ 0,003; buje ≈ 0,1). Diámetro del pasador (0 = medio diámetro del rodillo) y "
+  "largo del rodillo (también define masas e inercias geométricas).",
   "<b>Tolerancia de brecha</b> (mm): una separación menor se considera contacto.",
   "<b>Amortiguamiento normal</b> (N·s/mm): solo con penalización; actúa con velocidades relativas no nulas.",
   "La tabla «Componentes y restricciones» lista cada cuerpo, su vínculo y sus contactos activos.")
 H2("5.6 Solucionador")
 FIG("editor_solucionador", "Figura 7. Solucionador: método, paso de integración, tolerancias y diagnóstico.")
 TAB([["Método", "Descripción"],
-     ["Integración temporal (dinámica de contacto) — predeterminado",
-      "La dinámica GOBIERNA el movimiento: la salida se mueve por las fuerzas de contacto; incluye inercias, "
-      "deflexión, holgura y pérdida de sincronismo del motor. Paso automático (≤ 0,5 ms) o fijo; «instantes "
-      "guardados» define la resolución de la animación."],
+     ["Simulación multicuerpo (contacto real) — predeterminado",
+      "Cada cuerpo tiene x, y, φ propios sobre apoyos elásticos y cada rodillo su giro: SOLO los contactos reales "
+      "los vinculan (§10.5). Incluye inercias, fricción y rodadura, deflexión de apoyos, holgura, impactos y la "
+      "pérdida de pasos del motor. Paso automático (~1/8 del periodo del lazo motor–rotor, 0,25–2 ms) o fijo."],
+     ["Dinámica reducida (deflexión sobre la cinemática)",
+      "Modelo del lote 10: la salida (y el giro de cada planeta) se desvía de la cinemática ideal por la "
+      "deflexión de contacto. Más rápido; sin fricción ni apoyos."],
      ["Equilibrio cuasiestático por posición",
       "Fuerzas en cada muestra de la trayectoria prescrita (sin inercias). Muestreo uniforme, adaptativo o el "
       "de Ajustes, siempre con extremos e inversiones."]], [5.6, 11.2])
-L("Tolerancias: equilibrio en N (traslaciones) y momento en N·mm (giros); máximo de iteraciones.",
+L("Multicuerpo: <b>rigidez de rodamientos y guías</b> (2·10⁴ N/mm por defecto, rodamiento rígido de bolas "
+  "pequeño) y su amortiguamiento relativo ζ.",
+  "Tolerancias: equilibrio en N (traslaciones) y momento en N·mm (giros); máximo de iteraciones.",
   "«Estimar costo» mide tres muestras reales y extrapola (estimación); al terminar se informa la duración medida.",
   "Ejecutar / Cancelar: el cálculo corre en segundo plano; la ventana sigue respondiendo.")
 H2("5.7 Resultados")
@@ -344,16 +361,22 @@ FIG("editor_fuerzas", "Figura 9. Fuerzas normales por contacto y cursor de inspe
 
 # ============================================================ 6
 H1("6. Simulación gobernada por la dinámica")
-P("Con la simulación por contacto activa, el régimen dinámico gobierna al cinemático:")
-L("<b>Automático</b>: al pulsar Reproducir sin un estudio vigente, la aplicación calcula primero la dinámica (el estado "
-  "muestra «Calculando») y reproduce al terminar. La posición de la entrada es la integrada (puede retrasarse "
-  "si el motor satura) y la salida se dibuja en su posición real: cinemática + deflexión (amplificable).",
+P("Con la simulación por contacto activa, lo que se reproduce es una <b>simulación</b>, no una animación de la "
+  "cinemática: el estudio multicuerpo integra el movimiento de cada cuerpo y la vista dibuja su estado real.")
+L("<b>Automático</b>: al pulsar Reproducir sin un estudio vigente, la aplicación calcula primero la simulación "
+  "(el estado muestra «Calculando») y reproduce al terminar. La entrada está donde la deja el motor (se retrasa o "
+  "pierde pasos si su par no alcanza) y cada cuerpo —engranaje, brazo, cremallera, sol, anular y cada planeta con "
+  "su giro propio— se dibuja en su posición real: centro desplazado en su apoyo y giro, con la desviación "
+  "respecto a la cinemática amplificable (×1 a ×1000).",
   "<b>Manual</b>: en cada posición del dial se resuelve el equilibrio cuasiestático con el escenario que muestra "
   "el editor (aunque no esté guardado); la velocidad estimada del dial alimenta las cargas T(ω).",
-  "Las flechas magenta son las fuerzas normales sobre los rodillos; el HUD muestra el par motor, la fuerza "
-  "máxima y el estado del motor.")
+  "Las flechas magenta son las fuerzas de contacto (normal + fricción) sobre cada rodillo, a <b>escala fija</b> "
+  "para todo el estudio (el HUD indica cuántos N representa 1 mm); las despreciables (< 1 mN o 0,1 % de la "
+  "máxima) no se dibujan. Se ocultan con «Vectores de fuerza» en Mostrar/Ocultar (solo con simulación por "
+  "contacto). El HUD muestra además el par motor, la fuerza máxima y el estado del motor.")
 FIG("epi_contacto", "Figura 10. Animación gobernada por la dinámica: fuerzas, HUD y estado del estudio.")
-FIG("planetario", "Figura 11. Planetario: contactos sol–planetas y anular–planetas.")
+FIG("planetario_mb", "Figura 11. Planetario multicuerpo (modo realista, deformación ×100): cada planeta en su "
+    "posición real sobre el brazo, flechas de fuerza a escala fija.")
 
 # ============================================================ 7
 H1("7. Ajustes")
@@ -414,7 +437,7 @@ P("q son deflexiones elásticas pequeñas de las coordenadas de salida (y del gi
   "el punto de contacto. La energía es convexa: se resuelve por conjunto activo con Newton y búsqueda lineal. "
   "La validación con trabajo virtual (T<sub>motor</sub>·dθ = T<sub>carga</sub>·d(salida)) se cumple con error "
   "~1e-8 en los cuatro mecanismos.")
-H2("10.4 Dinámica de contacto (integración temporal)")
+H2("10.4 Dinámica reducida (deflexión sobre la cinemática)")
 EQ("T = ½·I<sub>e</sub>·θ̇² + ½·Σ I<sub>c</sub>·(R<sub>c</sub>·θ̇ + q̇<sub>c</sub>)²")
 EQ("M·ẍ + Gᵀ·F(x, ẋ) = Q<sub>ext</sub> + T<sub>m</sub>·e<sub>θ</sub>,   G = [−∂g/∂θ , J]")
 EQ("F<sub>i</sub> = max(0, k·δ<sub>i</sub> + c·δ̇<sub>i</sub>) si δ<sub>i</sub> > 0")
@@ -423,7 +446,32 @@ P("R<sub>c</sub> es la tasa cinemática de cada coordenada. Se integra con Newma
   "Newton. Las separaciones y jacobianos se precalculan en tablas de θ (un solo paso de rodillo cuando el "
   "mecanismo es periódico). Un cuerpo con inercia nula queda en equilibrio instantáneo; con todas las inercias "
   "nulas se reproduce el resultado cuasiestático.")
-H2("10.5 Convenciones y unidades")
+H2("10.5 Simulación multicuerpo con contacto real")
+P("Cuerpos planos rígidos con x, y, φ absolutos: piñón y engranaje (Fijo), engranaje fijo + brazo + piñón apoyado "
+  "en el brazo (Orbitar), piñón + cremallera en guía lineal (o cremallera fija + carro), y en el Planetario sol, "
+  "brazo y anular (el bloqueado es fijo) con N planetas apoyados en el brazo. Cada rodillo es un cuerpo con giro "
+  "propio ψ montado en su piñón/planeta. No hay ninguna restricción cinemática: la detección exacta de §10.2 se "
+  "hace en la configuración REAL de los dos cuerpos en cada paso.")
+EQ("M·ü + f<sub>int</sub>(u, u̇) = f<sub>motor</sub> + f<sub>carga</sub>")
+EQ("F<sub>n</sub> = max(0, k·δ + c·δ̇),   F<sub>t</sub> = −μ·F<sub>n</sub>·tanh(v<sub>t</sub>/v<sub>reg</sub>),   "
+   "v<sub>t</sub> = (v<sub>c</sub> − v<sub>p</sub>)·t − r·ψ̇")
+EQ("T<sub>pasador</sub> = −μ<sub>p</sub>·r<sub>p</sub>·|F|·tanh(ω<sub>rel</sub>/ω<sub>reg</sub>)      "
+   "F<sub>apoyo</sub> = −k<sub>b</sub>·e − c<sub>b</sub>·ė")
+EQ("Stepper: T<sub>m</sub> = −T<sub>d</sub>(ω)·sen(50·(θ − θ<sub>cmd</sub>)) − c·(ω − ω<sub>cmd</sub>)")
+P("El stepper (1,8°/paso, 50 dientes de rotor) es un resorte electromagnético hacia la posición comandada por el "
+  "perfil; su amplitud es el par de la curva a la velocidad actual. Si el desfase supera un cuarto de periodo "
+  "eléctrico pierde pasos por sí solo y puede re-engancharse varios pasos atrás (se informa en Eventos). El AC y el "
+  "Custom usan un servo PID de posición (40 Hz) saturado por la curva; sin datos de motor, un servo ideal. Masas e "
+  "inercias no indicadas se calculan de la geometría (placa de 7075 del espesor del rodillo; rodillos de acero). "
+  "Integración: Newmark implícito con Newton y búsqueda lineal; el contacto se detecta en la configuración "
+  "predicha y se linealiza dentro del paso (se vuelve a detectar si la corrección supera 0,5 µm). La fricción "
+  "usa un amortiguamiento secante (siempre positivo) para que Newton converja con deslizamiento saturado.")
+NOTA("Validación: con carga constante el par motor coincide con T·(relación) en los seis casos epi/hipo/trocoidal "
+     "y en el Planetario (< 3 %); con inercia en la salida, T<sub>m</sub> = I·rel²·θ̈; con fricción el deslizamiento "
+     "de los rodillos cargados es ≈ 0 (rodadura) y sin fricción deslizan. Coste medido: 1–2 ms por paso en Epi/Hipo "
+     "y Trocoidal y 3–4 ms en el Planetario: un perfil de 20 s con el PK244 tarda ≈ 50 s (Epi) y ≈ 100 s "
+     "(Planetario de 4 planetas); con paso fijo de 2 ms, del orden de 10–40 s.")
+H2("10.6 Convenciones y unidades")
 TAB([["Magnitud", "Convención / unidad"],
      ["Longitudes, separaciones", "mm"], ["Fuerzas", "N (sobre el rodillo = +Fn·n)"],
      ["Pares", "N·m en pantalla y exportación; N·mm internamente"], ["Momentos", "positivos antihorarios (+z)"],
@@ -439,8 +487,8 @@ L("1. Elija el sistema y ajuste los parámetros hasta obtener un perfil sin subc
   "2. Pase a Automático, abra el editor y elija o edite el perfil de movimiento.",
   "3. Active la simulación por contacto en Ajustes.",
   "4. En «Régimen dinámico / contacto» elija el escenario, el motor, la carga y sus inercias.",
-  "5. En Contacto, elija «Penalización elástica unilateral» e introduzca la rigidez normal de su par de "
-  "materiales (dato propio; por ejemplo, estimada con contacto de Hertz lineal para el largo del rodillo).",
+  "5. En Contacto, elija «Penalización elástica unilateral» e introduzca la rigidez normal (0 = estimada por "
+  "ISO 6336; mejor de Ansys o del banco) y la fricción de rodillos y pasadores.",
   "6. Use «Estimar costo» y ejecute. Revise Eventos y Diagnóstico antes de interpretar fuerzas.",
   "7. Reproduzca en la ventana de sistema (con amplificación de deformaciones si quiere ver la deflexión) y "
   "exporte CSV/JSON para análisis CAE o fatiga.")
@@ -457,8 +505,8 @@ TAB([["Síntoma", "Causa probable", "Qué hacer"],
      ["«La salida perdió el engrane»", "Ningún contacto retiene la carga (holgura o carga excesiva)",
       "Revise el signo y la magnitud de la carga y la geometría"],
      ["Pérdida de sincronismo", "Par requerido mayor que el disponible", "Motor de más par, perfil más suave o menos inercia"],
-     ["Estudio lento", "Paso de integración muy pequeño o perfil largo",
-      "Paso automático, menos instantes guardados o método cuasiestático"],
+     ["Estudio lento", "Paso de integración muy pequeño o perfil largo (multicuerpo: 1–3 ms por paso)",
+      "Paso fijo de 1–2 ms, «Dinámica reducida» o método cuasiestático"],
      ["«V-Sync NO activo» o «sin confirmar»", "El controlador ignora la petición, render Software o límite de FPS "
       "igual o inferior al monitor", "Render OpenGL, FPS «Sin límite», reiniciar; revise el V-Sync del panel del "
       "controlador (§14.1)"],
@@ -467,11 +515,14 @@ TAB([["Síntoma", "Causa probable", "Qué hacer"],
 
 # ============================================================ 13
 H1("13. Limitaciones")
-L("Contacto normal sin fricción; las leyes tangenciales quedan para una versión futura.",
+L("Fricción de Coulomb regularizada (sin adherencia exacta ni lubricación elastohidrodinámica).",
   "Rigidez normal única por contacto (sin Hertz no lineal ni dependencia del radio de curvatura).",
-  "Cuerpos rígidos salvo la deflexión de contacto; sin flexión de ejes ni de dientes.",
-  "Accionamiento ideal: servo de posición limitado por la curva de par; no se simula el modelo eléctrico; acople "
-  "directo (sin reductor intermedio).",
+  "Cuerpos planos rígidos sobre apoyos elásticos lineales; sin flexión de ejes ni de dientes ni efectos fuera "
+  "del plano.",
+  "Motor: stepper como resorte electromagnético con la curva de par (sin el modelo eléctrico de corriente ni la "
+  "resonancia de media frecuencia); AC/Custom como servo de posición saturado. Acople directo.",
+  "El paso automático no resuelve la vibración de contacto (kHz): el integrador la amortigua numéricamente; para "
+  "estudiarla reduzca el paso.",
   "Geometría ideal: la holgura (backlash) calculada es nula mientras no se modelen tolerancias.",
   "En la cremallera, la tabla periódica no modela los extremos físicos de la cremallera.",
   "Sin ensayos en el banco: los resultados deben validarse experimentalmente.")

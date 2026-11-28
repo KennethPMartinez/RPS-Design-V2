@@ -16,6 +16,7 @@ from PySide6 import QtWidgets
 
 from config.data_structures import AjustesVisibilidadSimulacion
 from ui.errores import manejador_seguro
+from utils import ayuda
 
 
 ALTERNATIVAS_MODULO_UI = {"Mostrar_Ocultar_Epitrocoidal": "Mostrar_Ocultar_Epitrocoide"}
@@ -57,8 +58,20 @@ class DialogoMostrarOcultarBase(QtWidgets.QDialog):
             cb = self._checks.get(campo)
             if cb is not None:
                 cb.setEnabled(modo_alterno == requiere)
+        try:
+            from ui import estudio_qt
+            contacto = bool(estudio_qt.contacto_habilitado())
+        except Exception:
+            contacto = True
+        cb = self._checks.get("vectores_fuerza")
+        if cb is not None:
+            cb.setEnabled(contacto)
+            cb.setToolTip(ayuda.tooltip("vectores_fuerza"))
         for et in self.findChildren(QtWidgets.QLabel):
             t = et.text().lstrip().lower()
+            if t.startswith("solo") and "contacto" in t:
+                et.setEnabled(contacto)
+                continue
             if t.startswith("solo"):
                 es_alterno = "orbitar" in t or "trasladar" in t
                 et.setEnabled(modo_alterno if es_alterno else not modo_alterno)
@@ -75,6 +88,7 @@ _MAPEO_COMUN = {
     "camino_de_contacto": "checkBox_camino_de_contacto",
     "puntos_de_contacto": "checkBox_puntos_de_contacto",
     "etiquetas_de_rodillo": "checkBox_etiquetas_de_rodillo",
+    "vectores_fuerza": "checkBox_vectoresfuerza",
 }
 _POR_MODO = {"camino_de_contacto": False, "curva_base": True}
 
@@ -108,4 +122,5 @@ class DialogoMostrarOcultarPlanetario(DialogoMostrarOcultarBase):
         "lineas_de_accion": "checkBox_lineas_de_accion",
         "circulos_de_paso": "checkBox_circulos_de_paso",
         "puntos_de_contacto": "checkBox_puntos_de_contacto",
+        "vectores_fuerza": "checkBox_vectoresfuerza",
     }

@@ -87,24 +87,27 @@ TIPS: tuple[Tip, ...] = (
         "carga es <b>INDETERMINADA</b>, salvo que se declare un periodo. x es la abscisa elegida (ángulo, "
         "posición o tiempo). Signo: un valor positivo es par (o fuerza) <b>resistente</b>, opuesto al sentido "
         "positivo del componente donde se aplica (eje de entrada o componente de salida)."),
-    Tip("chkIncluirFriccion", "14.2", "Incluir fricción",
-        "Sin fricción en esta versión.",
-        "Esta formulación modela solo el contacto normal, sin fricción; las leyes tangenciales quedan separadas "
-        "para una versión futura."),
+    Tip("chkIncluirFriccion", "14.2", "Fricción tangencial y rodadura de los rodillos (multicuerpo)",
+        "Fricción de Coulomb y giro de cada rodillo (solo multicuerpo).",
+        "Fricción de Coulomb regularizada en cada contacto rodillo–diente: la fricción hace girar a cada rodillo "
+        "sobre su pasador, con su inercia y la fricción del pasador (μ_p). Solo la simulación multicuerpo la usa."),
     Tip("comboMetodoSolucion", "14.2", "Método de solución",
-        "Integración temporal o equilibrio cuasiestático.",
-        "<b>Integración temporal</b>: la dinámica de contacto GOBIERNA el movimiento (la salida se mueve por las "
-        "fuerzas de contacto; con «Evaluación de capacidad» el motor puede perder sincronismo). Requiere rigidez "
-        "&gt; 0. <b>Equilibrio cuasiestático</b>: fuerzas por posición sobre la trayectoria prescrita."),
+        "Multicuerpo, dinámica reducida o equilibrio cuasiestático.",
+        "<b>Simulación multicuerpo</b>: cada cuerpo (piñón, engranaje, brazo, planetas, rodillos) tiene x, y, φ "
+        "propios sobre apoyos elásticos; SOLO los contactos reales rodillo–diente los vinculan. El motor sigue el "
+        "perfil mientras su par alcance (puede perder pasos). <b>Dinámica reducida</b>: deflexión pequeña sobre la "
+        "cinemática ideal (lote 10), más rápida. <b>Equilibrio cuasiestático</b>: fuerzas por posición sobre la "
+        "trayectoria prescrita."),
     Tip("spinAmortiguamientoNormal", "14.2", "Amortiguamiento normal",
         "Amortiguamiento c de F = k·δ + c·δ̇ (solo penalización).",
         "Solo con el modelo de penalización: F = k·δ + c·δ̇, con δ̇ calculada a partir de las velocidades "
         "relativas PRESCRITAS. En reposo (ω = 0) no actúa. En el equilibrio cuasiestático no representa dinámica "
         "transitoria (no hay inercias)."),
     Tip("spinRigidezNormal", "14.2", "Rigidez normal",
-        "Rigidez normal por contacto; 0 = no definida.",
-        "Rigidez normal equivalente por contacto. Es un dato de entrada: 0 significa «no definida» y no se asume "
-        "ningún valor (la integración temporal no se puede ejecutar)."),
+        "Rigidez normal por contacto; 0 = no definida (el multicuerpo la estima).",
+        "Rigidez normal equivalente por contacto (rodillo + pasador + diente en serie). 0 = no definida: el "
+        "cuasiestático usa el análisis rígido y el multicuerpo la ESTIMA por ISO 6336 (acero–7075, ancho = largo "
+        "del rodillo). La ayuda del control muestra el valor estimado con el largo actual."),
     # ------------------------------------------------------------------ 14.3 Ventana de sistema
     Tip("lblEstadoSolucionador", "14.3", "Estado del estudio físico",
         "Estado del estudio físico; se ejecuta desde el editor de regímenes.",
@@ -116,6 +119,10 @@ TIPS: tuple[Tip, ...] = (
         "Consulta el estudio físico vigente.",
         "Abre el estudio físico válido y permite inspeccionarlo sobre la geometría (fuerzas y contactos en el "
         "instante elegido). Solo se habilita si hay un estudio vigente."),
+    Tip("vectores_fuerza", "14.3", "Mostrar/Ocultar · Vectores de fuerza",
+        "Flechas de la fuerza de contacto; requiere simulación por contacto.",
+        "Dibuja flechas de la fuerza de contacto sobre cada rodillo, a escala fija para todo el estudio (las "
+        "despreciables no se dibujan). Requiere «Simulación por contacto» activa en Ajustes."),
     # ------------------------------------------------------------------ 14.4 Selector de color
     Tip("selectorCMYK", "14.4", "Modo CMYK",
         "CMYK se convierte matemáticamente desde RGB.",
@@ -134,10 +141,10 @@ def remision(seccion: str) -> str:
     return f"Ver Guía técnica §{seccion}."
 
 
-def tooltip(clave: str) -> str:
-    """Frase corta + remisión a la guía: lo único que muestra la app."""
+def tooltip(clave: str, extra: str = "") -> str:
+    """Frase corta (+ un dato de estado opcional) + remisión a la guía: lo único que muestra la app."""
     t = _POR_CLAVE[clave]
-    return f"{t.corto} {remision(t.seccion)}"
+    return " ".join(x for x in (t.corto, extra, remision(t.seccion)) if x)
 
 
 def por_seccion() -> dict[str, list[Tip]]:

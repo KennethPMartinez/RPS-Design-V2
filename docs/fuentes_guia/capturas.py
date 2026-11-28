@@ -42,7 +42,15 @@ u.tabGraficasEstudio.setCurrentIndex(4); shot(ed,"editor_diagnostico")
 ed.ui.pushButton_9.click(); APP.processEvents()
 w.sim._menu._set_amplificacion(1000, True); w.sim._menu._set_indicador("relacion", True)
 w._t=0.3; w._mostrar_auto(); shot(w,"epi_contacto")
-p=VentanaPlanetario(); p.resize(1300,860); p.ui.comboBox_modo_sim.setCurrentIndex(1); p._t=3; p._mostrar_auto(); shot(p,"planetario")
+p=VentanaPlanetario(); p.resize(1300,860); p.ui.comboBox_modo_sim.setCurrentIndex(1)
+runtime.estado.simulacion.modo_seguro_banco=False          # modo realista: carga e inercia de la aplicación
+ep=p._editar_linea_tiempo(); up=ep.ui; up.tabRegimenes.setCurrentWidget(up.tabDinamico)
+up.comboBox_preset.setCurrentText("Giro de 90°"); up.pushButton_Aplicar_preset.click(); up.spinPasoIntegracion.setValue(1.0)
+up.btnEjecutarEstudio.click(); gp=p.gestor_estudio
+while gp.calculando() or gp.estado=="Calculando": APP.processEvents(); time.sleep(0.01)
+ep.ui.pushButton_9.click(); APP.processEvents()
+p.sim._menu._set_amplificacion(100, True); p._t=2.0; p._mostrar_auto(); shot(p,"planetario_mb")
+runtime.estado.simulacion.modo_seguro_banco=True
 t=VentanaTrocoidal(); shot(t,"trocoidal",(1300,820))
 from ui.settings_window import SettingsWindow
 sw=SettingsWindow(None, on_apply=lambda e: None, store=runtime.store, theme_manager=runtime.theme)

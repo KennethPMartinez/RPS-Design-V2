@@ -76,7 +76,7 @@ class RegistroAyuda(unittest.TestCase):
 
     def test_tooltip_remite_a_la_guia(self):
         self.assertEqual(ayuda.tooltip("spinRigidezNormal"),
-                         "Rigidez normal por contacto; 0 = no definida. Ver Guía técnica §14.2.")
+                         "Rigidez normal por contacto; 0 = no definida (el multicuerpo la estima). Ver Guía técnica §14.2.")
 
     def test_designer_sin_tips_largos_ni_notas_de_desarrollo(self):
         """Todo tooltip de los .ui es una frase del registro (o no existe): nada de «conectar desde Python»."""
@@ -88,8 +88,8 @@ class RegistroAyuda(unittest.TestCase):
             self.assertNotIn("desde Python", texto, ui.name)
 
     def test_codigo_sin_tips_largos(self):
-        """Los setToolTip con texto fijo en ui/ pasan por el registro (los dinámicos de estado quedan)."""
-        for py in (ROOT / "ui").glob("*.py"):
+        """Los setToolTip con texto fijo en ui/ y dialogs/ pasan por el registro (los dinámicos de estado quedan)."""
+        for py in [*(ROOT / "ui").glob("*.py"), *(ROOT / "dialogs").glob("*.py")]:
             for linea in py.read_text(encoding="utf-8").splitlines():
                 m = re.search(r'setToolTip\("([^"]{90,})', linea)
                 self.assertIsNone(m, f"{py.name}: {linea.strip()}")

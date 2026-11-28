@@ -202,6 +202,27 @@ class VentanaPlanetario(VentanaSistemaBase):
             e.psi = est.psi + factor * np.asarray(q[1:], float)[: len(est.psi)]
         return e
 
+    def _aplicar_multicuerpo(self, est, Q, cuerpos, factor: float):
+        """Sol, brazo y anular (giro y centro) y cada planeta (centro y giro propio) en su estado REAL."""
+        import copy as _c
+        e = _c.copy(est)
+        e.centros = np.array(est.centros, float).copy()
+        e.psi = np.array(est.psi, float).copy()
+        for i, n in enumerate(cuerpos):
+            dx, dy, dp = Q[i] * factor
+            if n == "Sol":
+                e.fi_sol, e.centro_sol = est.fi_sol + dp, (dx, dy)
+            elif n == "Anular":
+                e.fi_anular, e.centro_anular = est.fi_anular + dp, (dx, dy)
+            elif n == "Brazo":
+                e.fi_brazo = est.fi_brazo + dp
+            elif n.startswith("Planeta "):
+                k = int(n.split()[-1]) - 1
+                if 0 <= k < len(e.psi):
+                    e.centros[k] = (est.centros[k][0] + dx, est.centros[k][1] + dy)
+                    e.psi[k] = est.psi[k] + dp
+        return e
+
     def _estado_para(self, angulo_grados: float):
         est = self.motor_actual.estado(math.radians(angulo_grados))
         return est, self.motor_actual.contactos(est)

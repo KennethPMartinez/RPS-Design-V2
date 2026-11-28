@@ -171,6 +171,7 @@ class SimulationView(HUDMixin, pg.PlotWidget):
         self._vis = ajustes
         if self._ultimo is not None:
             self.actualizar(*self._ultimo)
+        self.refrescar_fuerzas()
 
     # ------------------------------------------------------------------
     def actualizar(self, estado, contactos) -> None:
@@ -189,13 +190,17 @@ class SimulationView(HUDMixin, pg.PlotWidget):
 
             def a_patron(x, y):
                 return x + dx, y + dy
-        else:                   # el engranaje GIRA
+        else:                   # el engranaje GIRA (multicuerpo: su centro puede desplazarse en su apoyo)
             ang_pat = 0.0 if estado.patron_fijo else estado.angulo_patron_rad
+            ox, oy = getattr(estado, "centro_patron", (0.0, 0.0))
             self.c_patron.setRotation(math.degrees(ang_pat))
             self.c_base.setRotation(math.degrees(ang_pat))
+            for it in (self.c_patron, self.c_base, self.c_paso_eng):
+                it.setPos(ox, oy)
 
             def a_patron(x, y):
-                return _rot(x, y, ang_pat)
+                rx, ry = _rot(x, y, ang_pat)
+                return rx + ox, ry + oy
 
         # Capas por modo: camino de contacto SOLO con el piñón fijo (camino estático); curva base SOLO
         # con el patrón fijo (piñón orbitando/trasladándose).
