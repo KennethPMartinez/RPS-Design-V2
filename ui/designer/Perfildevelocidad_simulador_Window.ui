@@ -800,7 +800,7 @@
                 <bool>false</bool>
                </property>
                <property name="toolTip">
-                <string>Guardar configuración del estudio; conectar desde Python.</string>
+                <string>Guarda el escenario. Ver Guía técnica §14.2.</string>
                </property>
                <property name="text">
                 <string>Guardar escenario…</string>
@@ -813,7 +813,7 @@
                 <bool>false</bool>
                </property>
                <property name="toolTip">
-                <string>Pendiente de implementación en Python.</string>
+                <string>Descarta los cambios sin guardar. Ver Guía técnica §14.2.</string>
                </property>
                <property name="text">
                 <string>Restablecer</string>
@@ -1920,9 +1920,6 @@
                     <height>400</height>
                    </size>
                   </property>
-                  <property name="toolTip">
-                   <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
-                  </property>
                  </widget>
                 </item>
                 <item>
@@ -1964,9 +1961,6 @@
                     <height>400</height>
                    </size>
                   </property>
-                  <property name="toolTip">
-                   <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
-                  </property>
                  </widget>
                 </item>
                 <item>
@@ -2007,9 +2001,6 @@
                     <width>100</width>
                     <height>400</height>
                    </size>
-                  </property>
-                  <property name="toolTip">
-                   <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
                   </property>
                  </widget>
                 </item>
@@ -2061,9 +2052,6 @@
                         <width>100</width>
                         <height>400</height>
                        </size>
-                      </property>
-                      <property name="toolTip">
-                       <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
                       </property>
                      </widget>
                     </item>
@@ -2117,9 +2105,6 @@
                         <height>400</height>
                        </size>
                       </property>
-                      <property name="toolTip">
-                       <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
-                      </property>
                      </widget>
                     </item>
                     <item>
@@ -2166,9 +2151,6 @@
                         <width>100</width>
                         <height>400</height>
                        </size>
-                      </property>
-                      <property name="toolTip">
-                       <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
                       </property>
                      </widget>
                     </item>
@@ -2220,9 +2202,6 @@
                     <width>100</width>
                     <height>400</height>
                    </size>
-                  </property>
-                  <property name="toolTip">
-                   <string>Contenedor para PlotWidget de PyQtGraph: crear e insertar desde Python.</string>
                   </property>
                  </widget>
                 </item>
@@ -2290,9 +2269,6 @@
            <widget class="QPushButton" name="btnEjecutarEstudio">
             <property name="enabled">
              <bool>false</bool>
-            </property>
-            <property name="toolTip">
-             <string>Requiere enlazar los parámetros y el solucionador con Python.</string>
             </property>
             <property name="text">
              <string>Ejecutar estudio</string>

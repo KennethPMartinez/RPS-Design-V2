@@ -1002,9 +1002,6 @@
              </item>
              <item>
               <widget class="QCheckBox" name="chkVSync">
-               <property name="enabled">
-                <bool>false</bool>
-               </property>
                <property name="text">
                 <string>Solicitar sincronización vertical (V-Sync)</string>
                </property>
@@ -1205,7 +1202,7 @@
              <item row="2" column="1">
               <widget class="QCheckBox" name="checkBox_3">
                <property name="toolTip">
-                <string>Preferencia global del proyecto; los parámetros físicos se configuran en el editor de regímenes.</string>
+                <string>Preferencia global; los datos físicos van en el editor de regímenes. Ver Guía técnica §14.1.</string>
                </property>
                <property name="text">
                 <string>Habilitar análisis basado en contacto (mayor costo de cálculo)</string>
@@ -1234,7 +1231,7 @@
                 </size>
                </property>
                <property name="toolTip">
-                <string>Disponible después de conectar este botón con VentanaPerfilVelocidad en Python.</string>
+                <string>El editor se abre desde una ventana de sistema. Ver Guía técnica §14.1.</string>
                </property>
                <property name="text">
                 <string>Abrir editor de regímenes…</string>
@@ -1681,7 +1678,7 @@
                  <string>color: #A5B4C9; font-size: 12px;</string>
                 </property>
                 <property name="text">
-                 <string>Estos estilos se aplican a los elementos mecánicos donde estén presentes, sin cambiar su visibilidad.</string>
+                 <string>Cambian el estilo de los elementos mecánicos, no su visibilidad. Ver Guía técnica §14.1.</string>
                 </property>
                 <property name="wordWrap">
                  <bool>true</bool>

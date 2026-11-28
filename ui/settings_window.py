@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets, QtUiTools
 from config.settings_model import (SettingsState,Apariencia,PRESET_NAMES,preset_colors,
                                    estilos_iniciales,UI_ROLES,TECH_ROLES)
 from config.settings_store import SettingsStore
+from utils import ayuda
 from ui.selector_color_rps import ConectorColores
 from ui.theme_manager import ThemeManager
 
@@ -52,6 +53,7 @@ class SettingsWindow(QtCore.QObject):
         self._curva_actual=None
         self._guardando=False
         self._completar_campos_video()
+        ayuda.aplicar(self.dialog,ALIAS_WIDGETS,{t.clave for t in ayuda.TIPS if t.seccion=='14.1'})
         self._setup()
         combo=self.w('comboTema',QtWidgets.QComboBox)
         for name in self.store.custom_themes():
@@ -94,7 +96,7 @@ class SettingsWindow(QtCore.QObject):
 
     def _spin_crf(self):
         sp=QtWidgets.QSpinBox();sp.setRange(0,51)
-        sp.setToolTip('CRF: menor = más calidad y más peso (H.264 ≈ 18–28; VP9 ≈ 25–35).')
+        sp.setToolTip(ayuda.tooltip('spinCRFVideo'))
         return sp
 
     def tiene(self,name):

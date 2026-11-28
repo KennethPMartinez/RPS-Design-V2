@@ -186,9 +186,9 @@ Fuente: `tests/RPS_Ajustes_Claude/` (guía + prompt) con el **`ui/designer/Ajust
 
 ## 14. Checklist de la ventana Ajustes (actualizado 22-nov-2026, lote 8)
 
-**Resumen:** 35 funcionales · 2 programadas (se guardan, sin efecto) · 1 no programadas · 38 en total.
+**Resumen:** 37 funcionales · 1 programada (se guarda, sin efecto) · 0 no programadas · 38 en total. (Actualizado 28-nov-2026, §21: V-Sync y migración de tips.)
 
-General, Exportación, Simulación (salvo V-Sync y contacto) y Cálculo quedan completas. Pendiente: V-Sync y contacto (🟡) y la migración de tips (❌).
+General, Exportación, Simulación (salvo V-Sync y contacto) y Cálculo quedan completas. V-Sync y la migración de tips quedaron hechos en §21. Pendiente: nada de esta lista (la fila de contacto se completó en §18–§19 aunque su celda conserva el texto del lote 8).
 
 ### General
 
@@ -223,7 +223,7 @@ General, Exportación, Simulación (salvo V-Sync y contacto) y Cálculo quedan c
 | Detener ante estado matemáticamente inválido | ✅ Funcional | Con la simulación en marcha: parámetros inválidos (Epi/Hipo/Trocoidal/Planetario) o un error/ángulo no finito al calcular un fotograma la detienen con aviso; apagado, sigue con la última geometría válida. Probado |
 | Conservar resultados al pausar | ✅ Funcional | Al volver a modo Automático se conserva la línea de tiempo y la posición de pausa si el perfil y el recorrido no cambiaron; apagado, reinicia desde t = 0. Probado |
 | Reutilizar geometría no modificada | ✅ Funcional | Caché de hasta 8 geometrías (clave: parámetros + tolerancias + backend). Parámetros sin cambios ya no recalculan ni redibujan: 10,9 → 0,9 ms (Epitrocoidal) y 13,8 → 0,4 ms (Trocoidal) por recálculo. Probado en Epi y Planetario |
-| V-Sync | 🟡 Programado | Se guarda como «solicitado»; no se aplica ni se afirma activo: un QTimer no sincroniza y el intercambio de buffers no se puede verificar sin GPU real (lo pide así tu guía) |
+| V-Sync | ✅ Funcional (§21) | Swap interval OpenGL fijado al arrancar (antes de QApplication); el cambio se aplica al reiniciar. Estado MEDIDO en la barra de estado: «activo» solo si, pidiendo más FPS que el monitor, los intercambios quedan fijados a su frecuencia. Probado en Xvfb (reporta «NO activo», correcto sin V-Sync); falta probar con GPU real en Windows |
 | Simulación basada en contacto | 🟡 Programado | Se guarda; el solver de contacto no existe y la guía prohíbe sustituir el cálculo cinemático. Requiere diseñarlo (colisiones, estabilidad, tiempo) |
 
 ### Apariencia y estilos
@@ -256,7 +256,7 @@ General, Exportación, Simulación (salvo V-Sync y contacto) y Cálculo quedan c
 | Persistencia en QSettings | ✅ Funcional | Probado ida y vuelta |
 | Fallback si las preferencias están corruptas | ✅ Funcional | `runtime.iniciar`; sin test |
 | Aplicación en caliente a ventanas abiertas | ✅ Funcional | Tema y FPS (probado; ver §13.8) |
-| Ayuda/tips migrados a la Guía Técnica | ❌ No programado | Diferido a propósito |
+| Ayuda/tips migrados a la Guía Técnica | ✅ Funcional (§21) | `utils/ayuda.py` es la fuente única; la guía §14 imprime el texto completo y la app solo deja una frase corta con «Ver Guía técnica §14.x». Notas de Designer («conectar desde Python») retiradas |
 
 ---
 
@@ -437,3 +437,17 @@ Base: cambios del usuario en el repo (`c187535`, `267b8df`): se retiraron del `.
 - Valores de aplicación (fuentes indicadas en el informe del editor y en la guía §5.3): ejemplo de mesa indexadora de Oriental Motor (J_L = 265,44×10⁻⁴ kg·m², T_L = 0), actuadores de válvula de 20–50 N·m en 4–90 s, alimentadores de 100–180 Hz con ≈ 0,6 mm de amplitud, arranque suave de transportadores con variador; el resto son estimaciones de dimensionado declaradas como tales.
 - Pendiente/criterio: la línea de tiempo «predeterminada» de cada ventana sigue siendo la histórica (80 °/s) hasta que se aplica un preset en el editor.
 - **Tests**: 141 (+7: ficha PK244, estiramiento temporal, modos seguro/realista, relación ×i/÷i, preset en el editor, valores por defecto del motor, HUD). Guía técnica actualizada (18 págs.).
+
+---
+
+## 21. V-Sync y tips → Guía técnica (28-nov-2026, rama `claude/project-thread-dy7at2`)
+
+Cierra los dos pendientes de la ventana Ajustes (§14). Decisión del usuario: los tips se **mueven** a la guía; en la app queda solo una frase corta que remite a la sección.
+
+- **§21.1 V-Sync** (`simulation/vsync.py`, `simulation/vsync_diagnostico.py`): `main.py` lee la preferencia con QSettings y llama a `configurar_formato_por_defecto` ANTES de crear QApplication (`QSurfaceFormat.swapInterval` 1/0, que heredan los viewports OpenGL de pyqtgraph). Qt no cambia el swap interval de contextos ya creados: un cambio en Ajustes se aplica al reiniciar. `chkVSync` ya está habilitado en el `.ui`.
+- **§21.2 Verificación (regla de la guía de integración)**: `MonitorVSync` escucha `QOpenGLWidget.frameSwapped` de la vista y la etiqueta `_lbl_vsync` de la barra de estado (solo visible si se solicitó) muestra: «midiendo», «requiere render OpenGL», «el cambio se aplica al reiniciar», «sin confirmar» (límite de FPS ≤ monitor, escena más lenta que el monitor o cadencia irregular), «V-Sync NO activo: X FPS > Y Hz» o «V-Sync activo (medido)». Solo se confirma con FPS «Sin límite» o mayor que el monitor, porque con un tope igual un QTimer produce la misma cadencia.
+- **§21.3 Cambio de comportamiento**: el formato por defecto de Qt ya traía swap interval = 1. Ahora, con la preferencia apagada (valor por defecto) se fija 0, así que con render OpenGL puede aparecer «tearing» hasta que se active V-Sync.
+- **§21.4 Tips**: `utils/ayuda.py` (`TIPS`, `tooltip`, `aplicar`) es la fuente única. 17 ayudas: Ajustes (V-Sync, su estado, contacto, editor de regímenes, CRF, colores técnicos), editor · régimen dinámico (guardar/restablecer escenario, potencia nominal, ley de carga, fricción, método, amortiguamiento, rigidez), ventana de sistema (estado del estudio, ver resultados) y la nota CMYK del selector de color (solo documentada: el selector no se modifica). `generar_guia.py` añade el capítulo **14. Ayuda de controles** (guía: 21 págs.). Los mensajes de estado dinámicos (por qué un botón está deshabilitado, detalle del estudio) siguen en la app. Se retiraron las notas de Designer del editor y de Ajustes («Contenedor para PlotWidget…», «conectar desde Python», «Pendiente de implementación»).
+- **§21.5 Archivos**: nuevos `simulation/vsync.py`, `simulation/vsync_diagnostico.py`, `utils/ayuda.py`, `tests/test_vsync_y_ayuda.py`. Modificados `main.py`, `simulation/frame_scheduler.py` (docstring), `ui/sistema_base.py`, `ui/settings_window.py`, `ui/regimen_dinamico.py`, `ui/designer/{Ajustes,Epi_HipotrocoidalV2,TrocoidalV2,PlanetarioV2,Perfildevelocidad_simulador_Window}.{ui,py}`, `docs/fuentes_guia/generar_guia.py`, `docs/Guia_tecnica_RPS_Design_V2.pdf`.
+- **Tests**: 160 (+19: diagnóstico V-Sync, registro de ayudas, `.ui` sin notas de desarrollo, Ajustes con V-Sync habilitado y tips cortos, estado en la ventana de sistema). Más prueba de punta a punta en Xvfb/llvmpipe con OpenGL: 89 FPS medidos a 60 Hz → «V-Sync NO activo» (correcto: Xvfb no sincroniza).
+- **Pendiente de verificar a mano** (Windows con GPU): Ajustes → Simulación → render OpenGL + V-Sync + FPS «Sin límite», reiniciar, reproducir en Automático y leer la barra de estado.
