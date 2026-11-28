@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from pathlib import Path
@@ -171,6 +172,65 @@ class QtVSyncYAyuda(unittest.TestCase):
             os.environ.pop("RPS_DATA_DIR", None)
             tmp.cleanup()
 
+
+class CambioDeViewport(unittest.TestCase):
+    """Regresión (Windows, 28-nov-2026): al activar OpenGL en caliente las curvas conservaban un `glstate` hijo del
+    viewport destruido → «OpenGLState already deleted» en cada repintado, ~0,3 FPS y perfiles sin dibujar."""
+
+    def test_suelta_el_estado_gl_de_las_curvas_antes_de_cambiar(self):
+        import pyqtgraph as pg
+        from PySide6 import QtCore
+        from widgets.pg_helpers import cambiar_viewport
+
+        class EstadoFalso(QtCore.QObject):
+            def verticesChanged(self):
+                self.llamado = True
+
+        p = pg.PlotWidget()
+        curva = p.plot([0, 1, 2], [0, 1, 0]).curve
+        estado = EstadoFalso()
+        curva.glstate = estado
+        curva.sigPlotChanged.connect(estado.verticesChanged)
+        cambiar_viewport(p, False)
+        self.assertIsNone(curva.glstate)
+        estado.llamado = False
+        curva.setData([0, 1], [1, 0])                     # ya no notifica al estado viejo
+        self.assertFalse(estado.llamado)
+
+    def test_alternar_opengl_no_rompe_el_repintado(self):
+        """Solo con un contexto OpenGL real (p. ej. Xvfb + Mesa); en offscreen se omite."""
+        ctx = QtGui.QOpenGLContext()
+        if not ctx.create():
+            self.skipTest("sin contexto OpenGL en esta plataforma")
+        from config.settings_model import SettingsState
+        from ui.ajustes_runtime import runtime
+        from ui.epi_hipo_window import VentanaEpitrocoidal
+        from widgets.pg_helpers import aplicar_opengl, configurar_pyqtgraph
+        configurar_pyqtgraph(False, True)
+        tmp = tempfile.TemporaryDirectory()
+        os.environ["RPS_DATA_DIR"] = tmp.name
+        antes = runtime.estado
+        runtime.estado = SettingsState()
+        runtime.estado.general.restaurar_sesion = False
+        w = VentanaEpitrocoidal()
+        w.show()
+        try:
+            for activo in (True, False, True):
+                self.assertTrue(aplicar_opengl(activo, w))
+                for _ in range(10):                               # que las curvas se pinten en cada viewport
+                    w.sim.viewport().update()
+                    APP.processEvents()
+                    time.sleep(0.02)
+            estados = [it.glstate for it in w.sim.scene().items() if getattr(it, "glstate", None) is not None]
+            self.assertTrue(estados)                              # las curvas se pintaron con OpenGL
+            for gl in estados:                                    # y su estado cuelga del viewport VIGENTE
+                self.assertIs(gl.parent(), w.sim.viewport())
+        finally:
+            aplicar_opengl(False, w)
+            w._pausar(); w._t_auto.stop(); w.hide()
+            runtime.estado = antes
+            os.environ.pop("RPS_DATA_DIR", None)
+            tmp.cleanup()
 
 if __name__ == "__main__":
     unittest.main()

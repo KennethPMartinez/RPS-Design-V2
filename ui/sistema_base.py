@@ -52,7 +52,7 @@ from ui.velocity_profile_window import VentanaPerfilVelocidad
 from ui import estudio_qt
 from ui.estudio_qt import GestorEstudio
 from utils import file_handler
-from widgets.pg_helpers import reemplazar_widget
+from widgets.pg_helpers import cambiar_viewport, reemplazar_widget
 from widgets.simulation_view import SimulationView
 
 FPS_VIDEO = 30
@@ -818,7 +818,7 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
         self.sim.lbl_fps.hide()
         gl = ajustes.render_opengl
         if gl:                       # widget.grab() es fiable con viewport por software
-            self.sim.useOpenGL(False)
+            cambiar_viewport(self.sim, False)
         try:
             for k in range(n):
                 if prog.wasCanceled():
@@ -834,7 +834,7 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
             prog.close()
             self.sim.lbl_fps.show()
             if gl:
-                self.sim.useOpenGL(True)
+                cambiar_viewport(self.sim, True)
             self._t = t_prev
             self._mostrar_auto()
         if cancelado:

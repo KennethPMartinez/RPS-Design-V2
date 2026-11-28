@@ -101,6 +101,28 @@ def retemar_plots(oscuro: bool) -> None:
 ULTIMO_ERROR_OPENGL = ""
 
 
+def cambiar_viewport(plot, activo: bool) -> None:
+    """`plot.useOpenGL(activo)` sin dejar estado OpenGL huérfano en las curvas.
+
+    pyqtgraph ≥ 0.14 dibuja cada PlotCurveItem con OpenGL cuando el viewport es OpenGL y guarda ese estado
+    (`glstate`: VAO, VBO, shader) como HIJO del viewport. Al cambiar de viewport, Qt destruye el viejo y sus
+    hijos, pero la curva conserva la referencia: cada repintado lanza «Internal C++ object (OpenGLState /
+    QOpenGLVertexArrayObject) already deleted», pyqtgraph imprime la traza en cada fotograma (~0,3 FPS) y las
+    etiquetas se dibujan con el estado del pintor a medias. Se suelta el estado ANTES de cambiar (el primer
+    repintado ocurre dentro de setViewport) para que la curva lo cree de nuevo sobre el viewport vigente."""
+    escena = plot.scene()
+    for item in (escena.items() if escena is not None else ()):
+        gl = getattr(item, "glstate", None)
+        if gl is None:
+            continue
+        try:
+            item.sigPlotChanged.disconnect(gl.verticesChanged)
+        except (RuntimeError, TypeError):      # ya desconectado o estado destruido
+            pass
+        item.glstate = None
+    plot.useOpenGL(activo)
+
+
 def aplicar_opengl(activo: bool, parent=None) -> bool:
     """Cambia el viewport de TODAS las gráficas abiertas a/desde OpenGL sin reiniciar, con
     barra de progreso. Los plots que se creen después heredan la opción global."""
@@ -124,7 +146,7 @@ def aplicar_opengl(activo: bool, parent=None) -> bool:
         dlg.setValue(i)
         QtWidgets.QApplication.processEvents()
         try:
-            p.useOpenGL(activo)
+            cambiar_viewport(p, activo)
             p.getPlotItem().update()
             for hijo in p.findChildren(QtWidgets.QLabel):   # HUD y etiquetas superpuestas: sobre el viewport nuevo
                 hijo.raise_()
@@ -140,7 +162,7 @@ def aplicar_opengl(activo: bool, parent=None) -> bool:
         pg.setConfigOptions(useOpenGL=False)
         for p in plots_vivos():
             try:
-                p.useOpenGL(False)
+                cambiar_viewport(p, False)
             except Exception:
                 pass
     return ok
