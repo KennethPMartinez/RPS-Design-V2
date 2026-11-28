@@ -69,7 +69,7 @@ class Doc(BaseDocTemplate):
         c.restoreState()
 
     def afterFlowable(self, fl):
-        if isinstance(fl, Paragraph) and fl.style.name in ("h1", "h2"):
+        if isinstance(fl, Paragraph) and fl.style.name in ("h1", "h2", "h2k"):
             nivel = 0 if fl.style.name == "h1" else 1
             texto = fl.getPlainText()
             clave = f"k{id(fl)}"
@@ -386,7 +386,7 @@ TAB([["Pestaña", "Opciones principales"],
      ["Cálculo y precisión", "Decimales mostrados (no redondea el cálculo), muestreo uniforme/adaptativo, "
                              "desviaciones lineal y angular, estimación de costo"],
      ["Simulación y rendimiento", "<b>Modo seguro para banco de pruebas</b>, FPS, menos FPS en ventana inactiva, "
-                                  "render Software/OpenGL, CPU/GPU/Híbrido, "
+                                  "V-Sync (medido, §14.1), render Software/OpenGL, CPU/GPU/Híbrido, "
                                   "detener ante estado inválido, conservar pausa, caché de geometría y "
                                   "<b>simulación basada en contacto</b>"],
      ["Apariencia", "Presets de tema, colores de interfaz y técnicos, trazos, tipografías y antialias"],
@@ -507,6 +507,9 @@ TAB([["Síntoma", "Causa probable", "Qué hacer"],
      ["Pérdida de sincronismo", "Par requerido mayor que el disponible", "Motor de más par, perfil más suave o menos inercia"],
      ["Estudio lento", "Paso de integración muy pequeño o perfil largo (multicuerpo: 1–3 ms por paso)",
       "Paso fijo de 1–2 ms, «Dinámica reducida» o método cuasiestático"],
+     ["«V-Sync NO activo» o «sin confirmar»", "El controlador ignora la petición, render Software o límite de FPS "
+      "igual o inferior al monitor", "Render OpenGL, FPS «Sin límite», reiniciar; revise el V-Sync del panel del "
+      "controlador (§14.1)"],
      ["No se ve la deflexión", "Las deflexiones elásticas son de micrómetros",
       "Menú de la vista → Indicadores → Amplificación ×100 o ×1000"]], [4.2, 6, 6.6])
 
@@ -523,6 +526,21 @@ L("Fricción de Coulomb regularizada (sin adherencia exacta ni lubricación elas
   "Geometría ideal: la holgura (backlash) calculada es nula mientras no se modelen tolerancias.",
   "En la cremallera, la tabla periódica no modela los extremos físicos de la cremallera.",
   "Sin ensayos en el banco: los resultados deben validarse experimentalmente.")
+
+# ============================================================ 14
+# Texto de utils/ayuda.py (fuente única): la app solo conserva una frase corta que remite a estas secciones.
+sys.path.insert(0, str(REPO))
+from utils import ayuda  # noqa: E402
+
+H1("14. Ayuda de controles")
+P("Las ayudas de la interfaz (tooltips y textos explicativos) se reunieron aquí. En la aplicación cada control "
+  "conserva solo una frase corta con la remisión «Ver Guía técnica §14.x»; la explicación completa es la de esta "
+  "sección. Los mensajes de <i>estado</i> (por qué un botón está deshabilitado, detalle de un error) siguen en la "
+  "aplicación porque cambian con lo que ocurre.")
+for sec, tips in ayuda.por_seccion().items():
+    st.append(Paragraph(f"{sec} {ayuda.SECCIONES[sec]}", ParagraphStyle("h2k", parent=S["h2"], keepWithNext=1)))
+    TAB([["Control", "En la app", "Explicación"]] + [[t.control, t.corto if t.en_app else "(sin cambios en la app)", t.guia]
+                                                    for t in tips], [3.6, 4.2, 9.0])
 
 Path(SALIDA).parent.mkdir(parents=True, exist_ok=True)
 doc = Doc(str(SALIDA))

@@ -39,7 +39,10 @@ from exporters.excel_exporter import exportar_excel
 from exporters.video_recorder import GrabadorVideo
 from ui.errores import manejador_seguro
 from ui.property_windows import VentanaPerfilDiente, VentanaPropiedad
-from simulation.frame_scheduler import FrameScheduler
+from simulation.frame_scheduler import FrameScheduler, resolver_fps
+from simulation import vsync_diagnostico as vd
+from simulation.vsync import MonitorVSync
+from utils import ayuda
 from engine import sampling_preferences
 from ui import sesion
 from ui.ajustes_runtime import runtime
@@ -49,7 +52,7 @@ from ui.velocity_profile_window import VentanaPerfilVelocidad
 from ui import estudio_qt
 from ui.estudio_qt import GestorEstudio
 from utils import file_handler
-from widgets.pg_helpers import reemplazar_widget
+from widgets.pg_helpers import cambiar_viewport, reemplazar_widget
 from widgets.simulation_view import SimulationView
 
 FPS_VIDEO = 30
@@ -112,6 +115,12 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
         self._lbl_costo = QtWidgets.QLabel()                   # «Mostrar estimación de costo» (barra de estado)
         self._lbl_costo.setVisible(False)
         self.statusBar().addPermanentWidget(self._lbl_costo)
+        self._lbl_vsync = QtWidgets.QLabel()                   # V-Sync: estado MEDIDO (solo si se solicitó)
+        self._lbl_vsync.setVisible(False)
+        self.statusBar().addPermanentWidget(self._lbl_vsync)
+        self._vsync = MonitorVSync(self.sim, self, self._fps_pedido, lambda: runtime.estado.simulacion.vsync_solicitado)
+        self._vsync.cambiado.connect(self._mostrar_vsync)
+        self._mostrar_vsync(self._vsync.diagnostico)
         self.gestor_estudio = GestorEstudio(self)          # régimen de contacto (estado, hilo, resultados)
         self.gestor_estudio.estadoCambiado.connect(self._estado_estudio)
         self.gestor_estudio.inspeccion.connect(self._inspeccionar_estudio)
@@ -701,10 +710,21 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
     def _pausar(self):
         self._anim.stop()
 
+    def _fps_pedido(self):
+        sim = runtime.estado.simulacion
+        return resolver_fps(sim.fps, sim.fps_personalizado, self)
+
+    def _mostrar_vsync(self, d):
+        self._lbl_vsync.setVisible(d.estado != vd.OCULTO)
+        self._lbl_vsync.setText(d.texto)
+        self._lbl_vsync.setStyleSheet("color:#d97706;" if d.estado in (vd.INACTIVO, vd.REINICIO) else "")
+        self._lbl_vsync.setToolTip(ayuda.tooltip("estadoVSync"))
+
     def _ajustes_cambiaron(self, estado):
         """Tras Aplicar/Aceptar en Ajustes: nueva cadencia visual (no altera el tiempo simulado)."""
         sim = estado.simulacion
         self._scheduler.set_preferences(sim.fps, sim.fps_personalizado, sim.bajar_fps_inactivo)
+        self._vsync.reiniciar_medida()              # otra cadencia u otro render: medir de nuevo
         self.gestor_estudio.verificar()             # nueva discretización o contacto (des)activado
         self._estado_estudio(self.gestor_estudio.estado, self.gestor_estudio.detalle)
         self._configurar_autoguardado()
@@ -798,7 +818,7 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
         self.sim.lbl_fps.hide()
         gl = ajustes.render_opengl
         if gl:                       # widget.grab() es fiable con viewport por software
-            self.sim.useOpenGL(False)
+            cambiar_viewport(self.sim, False)
         try:
             for k in range(n):
                 if prog.wasCanceled():
@@ -814,7 +834,7 @@ class VentanaSistemaBase(QtWidgets.QMainWindow):
             prog.close()
             self.sim.lbl_fps.show()
             if gl:
-                self.sim.useOpenGL(True)
+                cambiar_viewport(self.sim, True)
             self._t = t_prev
             self._mostrar_auto()
         if cancelado:

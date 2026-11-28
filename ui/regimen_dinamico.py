@@ -32,6 +32,7 @@ from engine.estudio_fisico import (ESCENARIO_LIBRE, ESCENARIO_NUEVO, ESCENARIO_P
                                    ConfigContacto, ConfigDinamica, ConfigSolucionador, Escenario)
 from ui import estudio_qt as eq
 from ui.errores import manejador_seguro
+from utils import ayuda
 from utils.formato_numerico import fmt
 from widgets.pg_helpers import configurar_menu_plot, desactivar_clic_leyenda, embeber_en_contenedor
 
@@ -237,9 +238,7 @@ class PanelRegimenDinamico(QtCore.QObject):
         u.chkIncluirFriccion.setEnabled(True)
         u.chkIncluirFriccion.setChecked(True)
         u.chkIncluirFriccion.setText("Fricción tangencial y rodadura de los rodillos (multicuerpo)")
-        u.chkIncluirFriccion.setToolTip("Coulomb regularizada en cada contacto rodillo–diente: la fricción hace girar "
-                                        "a cada rodillo sobre su pasador (con su inercia y la fricción del pasador). "
-                                        "Solo la simulación multicuerpo la usa.")
+        u.chkIncluirFriccion.setToolTip(ayuda.tooltip("chkIncluirFriccion"))
         lk = u.layoutPaginaContacto
         i = lk.indexOf(u.chkIncluirFriccion) + 1
         self._fila(lk, i, "Coeficiente de fricción rodillo–diente μ", self._spin(0, 1, 4, 0.05), "spinMuContacto")
@@ -316,8 +315,8 @@ class PanelRegimenDinamico(QtCore.QObject):
         for b in (u.btnAgregarPuntoMotor, u.btnQuitarPuntoMotor, u.btnImportarCurvaMotor, u.btnAgregarPuntoCarga,
                   u.btnQuitarPuntoCarga, u.btnImportarCarga):       # deshabilitados en el .ui hasta conectarlos
             b.setEnabled(True)
-        u.btnGuardarEscenario.setToolTip("Guarda el escenario: asociado al preset, como personalizado o como uno nuevo.")
-        u.btnRestaurarEscenario.setToolTip("Descarta los cambios sin guardar del escenario seleccionado.")
+        u.btnGuardarEscenario.setToolTip(ayuda.tooltip("btnGuardarEscenario"))
+        u.btnRestaurarEscenario.setToolTip(ayuda.tooltip("btnRestaurarEscenario"))
         u.comboBox_preset.currentIndexChanged.connect(self._preset_cambiado)
         u.btnEjecutarEstudio.clicked.connect(self._ejecutar)
         u.btnCancelarEstudio.clicked.connect(lambda: self.gestor and self.gestor.cancelar())
@@ -488,8 +487,7 @@ class PanelRegimenDinamico(QtCore.QObject):
         for w in (u.spinParRetencion, u.lblSpinParRetencion):
             w.setVisible(True)
         u.spinParRetencion.setReadOnly(tipo == acc.AC)
-        u.spinPotenciaNominal.setToolTip("Capacidad de régimen continuo (no es la potencia entregada). Stepper: máximo "
-                                         "T·ω de su curva; AC: potencia de placa.")
+        u.spinPotenciaNominal.setToolTip(ayuda.tooltip("spinPotenciaNominal"))
         for w in (u.spinFrecuenciaRed, u.lblSpinFrecuenciaRed, u.spinNumeroPolos, u.lblSpinNumeroPolos):
             w.setVisible(tipo == acc.AC)
         for w in (u.editExpresionMotor, getattr(u, "lbl_editExpresionMotor", None)):
@@ -611,14 +609,13 @@ class PanelRegimenDinamico(QtCore.QObject):
         u.tablaPuntosCarga.setVisible(ley not in (CONSTANTE, "Sinusoidal"))
         for b in (u.btnAgregarPuntoCarga, u.btnQuitarPuntoCarga, u.btnImportarCarga):
             b.setVisible(ley not in (CONSTANTE, "Sinusoidal"))
-        ayuda = {CONSTANTE: "Valor constante en toda la trayectoria.",
-                 "Sinusoidal": f"T = offset + A·sin(2π·f·{xn} + fase). Definida para toda abscisa.",
-                 "Polinómica": f"T = Σ a_i·{xn}^i (fila i = coeficiente a_i). Definida para toda abscisa."}.get(
-            ley, f"Ley «{ley}» entre el primer y el último punto ({xn} en {xu}). Fuera de ese dominio la carga es "
-                 "INDETERMINADA, salvo que declare un periodo.")
-        u.lblAyudaCarga.setText(ayuda + f"\nValor positivo = {yn.lower()} resistente (opuesto al sentido positivo "
-                                         f"del componente). Aplicada en: "
-                                         f"{'eje de entrada' if self._componente() == EN_ENTRADA else 'componente de salida'}.")
+        forma = {CONSTANTE: "Constante",
+                 "Sinusoidal": f"T = offset + A·sin(2π·f·{xn} + fase)",
+                 "Polinómica": f"T = Σ a_i·{xn}^i"}.get(ley, f"Fuera del primer–último punto ({xn} en {xu}): "
+                                                             "INDETERMINADA, salvo periodo")
+        donde = "eje de entrada" if self._componente() == EN_ENTRADA else "componente de salida"
+        u.lblAyudaCarga.setText(f"{forma} · + = {yn.lower()} resistente · en {donde}. "
+                                + ayuda.remision(ayuda.tip("lblAyudaCarga").seccion))
         lin = self.gestor is not None and self.gestor.v.LINEAL
         u.spinInerciaSalida.setSuffix(" kg" if lin else " kg·mm²")
         if getattr(u, "lbl_spinInerciaSalida", None) is not None:
@@ -637,25 +634,17 @@ class PanelRegimenDinamico(QtCore.QObject):
                 if w is not None:
                     w.setVisible(visible)
         u.comboMuestreoEstudio.setEnabled(not dinam)
-        u.comboMetodoSolucion.setToolTip(
-            "Multicuerpo: cada cuerpo (piñón, engranaje, brazo, planetas, rodillos) tiene x, y, φ propios sobre apoyos "
-            "elásticos; SOLO los contactos reales rodillo–diente los vinculan. El motor sigue el perfil mientras su "
-            "par alcance (puede perder pasos).\n"
-            "Dinámica reducida: deflexión pequeña sobre la cinemática ideal (lote 10), más rápida.\n"
-            "Equilibrio cuasiestático: fuerzas por posición sobre la trayectoria prescrita.")
+        u.comboMetodoSolucion.setToolTip(ayuda.tooltip("comboMetodoSolucion"))
         for w in (u.chkIncluirFriccion, u.spinMuContacto, u.spinMuPasador, u.spinDiametroPasador):
             w.setEnabled(multi and (w is u.chkIncluirFriccion or u.chkIncluirFriccion.isChecked()))
         penal = u.comboModeloContacto.currentText() == cf.MODELO_PENALIZACION
         u.spinAmortiguamientoNormal.setEnabled(penal)
-        u.spinAmortiguamientoNormal.setToolTip(
-            "Solo con penalización: F = k·δ + c·δ̇, con δ̇ de las velocidades relativas PRESCRITAS. En reposo (ω = 0) "
-            "no actúa. No representa dinámica transitoria (no hay inercias).")
+        u.spinAmortiguamientoNormal.setToolTip(ayuda.tooltip("spinAmortiguamientoNormal"))
         u.spinRigidezNormal.setEnabled(penal)
         from engine.multicuerpo import rigidez_estimada
-        u.spinRigidezNormal.setToolTip(
-            "Rigidez normal equivalente por contacto (rodillo + pasador + diente en serie). 0 = no definida: el "
-            "cuasiestático usa el análisis rígido y el multicuerpo la ESTIMA por ISO 6336 (acero–7075, ancho = largo "
-            f"del rodillo): {rigidez_estimada(u.spinLargoRodillo.value()):,.0f} N/mm con el largo actual.")
+        estimada = rigidez_estimada(u.spinLargoRodillo.value())
+        u.spinRigidezNormal.setToolTip(ayuda.tooltip("spinRigidezNormal",
+                                                     f"Con el largo actual el multicuerpo estima {estimada:,.0f} N/mm."))
 
     @manejador_seguro
     def _componente_carga(self, i: int):

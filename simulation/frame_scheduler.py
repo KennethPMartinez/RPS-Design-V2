@@ -1,7 +1,8 @@
 """Cadencia visual: autónoma del tiempo físico/virtual de simulación.
 
-Se acopla a un QTimer existente de VentanaSistemaBase. V-Sync real no se
-puede garantizar desde este módulo, que NO configura swaps de OpenGL.
+Se acopla a un QTimer existente de VentanaSistemaBase. Este módulo NO configura
+swaps de OpenGL: el V-Sync real está en `simulation/vsync.py` (swap interval al
+arrancar + verificación medida de frameSwapped).
 """
 from __future__ import annotations
 from PySide6 import QtCore, QtGui, QtWidgets

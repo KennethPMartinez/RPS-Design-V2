@@ -16,6 +16,7 @@ from PySide6 import QtWidgets
 
 from config.data_structures import AjustesVisibilidadSimulacion
 from ui.errores import manejador_seguro
+from utils import ayuda
 
 
 ALTERNATIVAS_MODULO_UI = {"Mostrar_Ocultar_Epitrocoidal": "Mostrar_Ocultar_Epitrocoide"}
@@ -65,8 +66,7 @@ class DialogoMostrarOcultarBase(QtWidgets.QDialog):
         cb = self._checks.get("vectores_fuerza")
         if cb is not None:
             cb.setEnabled(contacto)
-            cb.setToolTip("Flechas de la fuerza de contacto sobre cada rodillo, a escala fija para todo el estudio "
-                          "(las despreciables no se dibujan). Requiere «Simulación por contacto» en Ajustes.")
+            cb.setToolTip(ayuda.tooltip("vectores_fuerza"))
         for et in self.findChildren(QtWidgets.QLabel):
             t = et.text().lstrip().lower()
             if t.startswith("solo") and "contacto" in t:

@@ -46,6 +46,8 @@ def _mostrar_error(titulo: str, detalle: str) -> None:
 
 
 def main() -> int:
+    from simulation.vsync import configurar_formato_por_defecto, leer_preferencia_guardada
+    configurar_formato_por_defecto(leer_preferencia_guardada())   # V-Sync: swap interval ANTES de QApplication
     app = QtWidgets.QApplication(sys.argv)
     sys.excepthook = lambda t, v, tb: _mostrar_error(
         "Error inesperado", "".join(traceback.format_exception(t, v, tb)))
